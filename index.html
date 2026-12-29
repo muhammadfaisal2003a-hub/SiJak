@@ -1,0 +1,3004 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SiJak: Cek Ongkos dan Rute TransJakarta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://cdn.tailwindcss.com" defer></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+  <style>
+    :root {
+      --tj-blue: #005596;
+      --tj-blue-hover: #003F70;
+      --tj-blue-tint: #EEF5FB;
+      --jl-orange: #F37021;
+      --jl-orange-ink: #111827;
+      --jl-orange-text: #9A3412;
+      --jl-orange-tint: #FFF7ED;
+      --hemat-green: #16A34A;
+      --hemat-green-dark: #15803D;
+      --hemat-green-text: #14532D;
+      --hemat-green-tint: #DCFCE7;
+      --warn-bg: #FEF3C7;
+      --warn-border: #B45309;
+      --warn-text: #422006;
+      --err-bg: #FEF2F2;
+      --err-border: #B91C1C;
+      --err-text: #991B1B;
+      --ink-1: #0F172A;
+      --ink-2: #334155;
+      --ink-3: #475569;
+      --surface-page: #F6F8FA;
+      --surface-card: #FFFFFF;
+      --border-soft: #CBD5E1;
+      --border-control: #64748B;
+      --font-scale: 1;
+    }
+
+    html {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 16px;
+      scroll-behavior: smooth;
+      color: var(--ink-1);
+      background-color: var(--surface-page);
+    }
+
+    html.large-mode {
+      font-size: 20.8px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink-1);
+      background-color: var(--surface-page);
+      overflow-x: clip;
+      line-height: 1.55;
+    }
+
+    /* Interactive cursor affordance set once in the base layer */
+    a[href],
+    button:not(:disabled),
+    summary,
+    select:not(:disabled),
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled),
+    input[type="time"]:not(:disabled),
+    label[for],
+    [role="button"]:not([aria-disabled="true"]),
+    [role="tab"]:not([aria-disabled="true"]),
+    [role="switch"]:not([aria-disabled="true"]) {
+      cursor: pointer;
+    }
+
+    button:disabled,
+    select:disabled,
+    input:disabled,
+    [aria-disabled="true"] {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    /* High-contrast keyboard focus ring */
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 3px solid var(--tj-blue);
+      outline-offset: 2px;
+    }
+
+    .bg-tj-blue a:focus-visible,
+    .bg-tj-blue button:focus-visible,
+    .btn-primary:focus-visible {
+      outline: 3px solid var(--jl-orange);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: 0.75rem;
+      top: -100px;
+      z-index: 1000;
+      padding: 0.75rem 1.25rem;
+      background: var(--tj-blue);
+      color: #FFFFFF;
+      font-weight: 700;
+      border-radius: 0.5rem;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      top: 0.75rem;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Layout shell fallbacks so page stays stable before Tailwind hydrates */
+    .container-sijak {
+      width: 100%;
+      max-width: 1200px;
+      margin-inline: auto;
+      padding-inline: 1rem;
+    }
+
+    @media (min-width: 640px) {
+      .container-sijak {
+        padding-inline: 1.5rem;
+      }
+    }
+
+    .card-panel {
+      background: var(--surface-card);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 12px;
+    }
+
+    .control-input {
+      width: 100%;
+      min-height: 48px;
+      padding: 0.65rem 0.9rem;
+      border: 2px solid var(--border-control);
+      border-radius: 10px;
+      background: #FFFFFF;
+      color: var(--ink-1);
+      font-size: 1rem;
+      font-weight: 500;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .control-input:hover {
+      border-color: var(--tj-blue);
+    }
+
+    .control-input:focus {
+      border-color: var(--tj-blue);
+    }
+
+    .btn-base {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      min-height: 48px;
+      padding: 0.625rem 1rem;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      line-height: 1.25;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease;
+      text-decoration: none;
+    }
+
+    .btn-base:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--tj-blue);
+      color: #FFFFFF;
+      border: 2px solid var(--tj-blue);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--tj-blue-hover);
+      border-color: var(--tj-blue-hover);
+    }
+
+    .btn-outline {
+      background: #FFFFFF;
+      color: var(--ink-1);
+      border: 2px solid var(--border-control);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--tj-blue-tint);
+      border-color: var(--tj-blue);
+      color: var(--tj-blue);
+    }
+
+    .btn-accent-orange {
+      background: var(--jl-orange);
+      color: var(--jl-orange-ink);
+      border: 2px solid #C2530E;
+    }
+
+    .btn-accent-orange:hover:not(:disabled) {
+      background: #DF6114;
+    }
+
+    .btn-active-pill {
+      background: var(--tj-blue);
+      color: #FFFFFF;
+      border: 2px solid var(--tj-blue);
+    }
+
+    /* Passenger profile cards */
+    .profile-card {
+      width: 100%;
+      text-align: left;
+      background: #FFFFFF;
+      border: 2px solid var(--border-control);
+      border-radius: 12px;
+      padding: 1rem;
+      min-height: 96px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.65rem;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .profile-card:hover {
+      border-color: var(--tj-blue);
+      background: var(--tj-blue-tint);
+    }
+
+    .profile-card[aria-pressed="true"] {
+      border-color: var(--tj-blue);
+      border-width: 3px;
+      background: var(--tj-blue-tint);
+    }
+
+    /* Corridor tags modeled on Jakarta bus stop route boards */
+    .route-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      line-height: 1.2;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .route-tag-mikro {
+      background: var(--jl-orange);
+      color: var(--jl-orange-ink);
+    }
+
+    .route-tag-brt {
+      background: var(--tj-blue);
+      color: #FFFFFF;
+    }
+
+    .route-tag-tjb {
+      background: var(--hemat-green-dark);
+      color: #FFFFFF;
+    }
+
+    .route-tag-rail {
+      background: #1E293B;
+      color: #FFFFFF;
+    }
+
+    .route-tag-special {
+      background: #475569;
+      color: #FFFFFF;
+    }
+
+    /* Fixed-height map container prevents layout shift while tiles load */
+    #sijak-map {
+      width: 100%;
+      height: 360px;
+      border-radius: 10px;
+      border: 2px solid var(--border-soft);
+      z-index: 1;
+      background: #E8EEF3;
+    }
+
+    @media (min-width: 1024px) {
+      #sijak-map {
+        height: 490px;
+      }
+    }
+
+    /* Custom Leaflet map pin badges centered over stop coordinate */
+    .sijak-pin-wrapper {
+      background: transparent;
+      border: none;
+    }
+
+    .sijak-pin {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: max-content;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 12px;
+      font-weight: 800;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+      white-space: nowrap;
+      transform: translate(-50%, -100%);
+    }
+
+    /* Calm down base map saturation slightly so colored transit lines stand out clearly */
+    #sijak-map .leaflet-tile-pane {
+      filter: saturate(0.82) brightness(1.03);
+    }
+
+    .sijak-pin-start {
+      background: #15803D;
+      color: #FFFFFF;
+    }
+
+    .sijak-pin-transfer {
+      background: #F37021;
+      color: #111827;
+    }
+
+    .sijak-pin-end {
+      background: #005596;
+      color: #FFFFFF;
+    }
+
+    .autocomplete-menu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      z-index: 500;
+      background: #FFFFFF;
+      border: 2px solid var(--tj-blue);
+      border-radius: 10px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .autocomplete-option {
+      width: 100%;
+      text-align: left;
+      padding: 0.7rem 0.9rem;
+      min-height: 48px;
+      background: #FFFFFF;
+      color: var(--ink-1);
+      border: none;
+      border-bottom: 1px solid #E2E8F0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .autocomplete-option:last-child {
+      border-bottom: none;
+    }
+
+    .autocomplete-option:hover,
+    .autocomplete-option:focus-visible {
+      background: var(--tj-blue-tint);
+    }
+
+    /* Vertical transit timeline rail */
+    .timeline-row {
+      position: relative;
+      padding-left: 2rem;
+    }
+
+    .timeline-row::before {
+      content: "";
+      position: absolute;
+      left: 0.62rem;
+      top: 1.5rem;
+      bottom: -0.75rem;
+      width: 3px;
+      background: #CBD5E1;
+    }
+
+    .timeline-row:last-child::before {
+      display: none;
+    }
+
+    .timeline-dot {
+      position: absolute;
+      left: 0.15rem;
+      top: 0.35rem;
+      width: 1.1rem;
+      height: 1.1rem;
+      border-radius: 9999px;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 0 0 2px var(--tj-blue);
+      background: var(--tj-blue);
+    }
+
+    .timeline-dot-out {
+      background: #FFFFFF;
+      box-shadow: 0 0 0 2px var(--ink-3);
+    }
+
+    .timeline-dot-free {
+      background: var(--hemat-green-dark);
+      box-shadow: 0 0 0 2px var(--hemat-green-dark);
+    }
+
+    .timeline-dot-orange {
+      background: var(--jl-orange);
+      box-shadow: 0 0 0 2px #9A3412;
+    }
+
+    .result-hero-card {
+      box-shadow: 0 6px 20px rgba(0, 85, 150, 0.14);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Ensure inputs scroll comfortably into view above mobile keyboards */
+    input, select, button {
+      scroll-margin-bottom: 120px;
+      scroll-margin-top: 96px;
+    }
+
+    section[id] {
+      scroll-margin-top: 84px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#utama" class="skip-link">Langsung ke isi simulasi</a>
+
+  <header class="sticky top-0 z-40 bg-white border-b-2 border-[#CBD5E1]">
+    <div class="container-sijak py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <a href="#utama" class="inline-block text-2xl font-extrabold tracking-tight text-[#005596] no-underline hover:text-[#003F70]">
+          SiJak
+        </a>
+        <p class="text-xs sm:text-sm text-[#475569] font-medium leading-tight">
+          Cek ongkos &amp; rute TransJakarta
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btn-large-mode"
+          type="button"
+          class="btn-base btn-outline"
+          aria-pressed="false"
+        >
+          <i data-lucide="a-large-small" class="w-5 h-5 shrink-0" aria-hidden="true"></i>
+          <span>Mode Huruf Besar</span>
+        </button>
+
+        <button
+          id="btn-tts"
+          type="button"
+          class="btn-base btn-primary"
+          aria-pressed="false"
+        >
+          <i data-lucide="volume-2" class="w-5 h-5 shrink-0" aria-hidden="true"></i>
+          <span id="btn-tts-label">Baca Suara</span>
+        </button>
+      </div>
+    </div>
+
+    <nav aria-label="Navigasi tahap simulasi" class="bg-[#EEF5FB] border-t border-[#CBD5E1]">
+      <div class="container-sijak py-2 flex items-center gap-2 overflow-x-auto">
+        <a href="#tahap-1" class="btn-base !min-h-[44px] !py-1.5 !px-3 bg-white text-[#005596] border border-[#005596] text-sm whitespace-nowrap hover:bg-[#005596] hover:text-white">
+          1. Penumpang
+        </a>
+        <a href="#tahap-2" class="btn-base !min-h-[44px] !py-1.5 !px-3 bg-white text-[#005596] border border-[#005596] text-sm whitespace-nowrap hover:bg-[#005596] hover:text-white">
+          2. Rute &amp; Peta
+        </a>
+        <a href="#tahap-3" class="btn-base !min-h-[44px] !py-1.5 !px-3 bg-white text-[#005596] border border-[#005596] text-sm whitespace-nowrap hover:bg-[#005596] hover:text-white">
+          3. Jam Perjalanan
+        </a>
+        <a href="#tahap-4" class="btn-base !min-h-[44px] !py-1.5 !px-3 bg-[#005596] text-white border border-[#005596] text-sm whitespace-nowrap hover:bg-[#003F70]">
+          4. Hasil Ongkos
+        </a>
+      </div>
+    </nav>
+
+    <div id="tts-banner" class="hidden bg-[#EEF5FB] border-t-2 border-[#005596]" role="status" aria-live="polite">
+      <div class="container-sijak py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm font-semibold text-[#005596]">
+        <div class="space-y-1 min-w-0">
+          <p id="tts-status-text">Sedang membacakan rincian ongkos dan rute.</p>
+          <p id="tts-fallback-text" class="hidden text-xs sm:text-sm font-medium text-[#0F172A] bg-white border border-[#CBD5E1] rounded-lg p-2.5 max-h-28 overflow-y-auto"></p>
+        </div>
+        <button id="btn-tts-stop-inline" type="button" class="btn-base !min-h-[44px] !py-1 !px-3 btn-outline text-sm shrink-0 self-start sm:self-center">
+          Hentikan / Tutup
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="utama" class="container-sijak py-6 sm:py-8 space-y-8">
+    <section aria-labelledby="judul-halaman" class="bg-white border-2 border-[#CBD5E1] rounded-xl p-5 sm:p-6">
+      <h1 id="judul-halaman" class="text-2xl sm:text-3xl font-bold tracking-[-0.015em] text-[#0F172A] leading-snug">
+        Cek ongkos dan rute TransJakarta sebelum berangkat
+      </h1>
+      <p class="mt-2 text-base text-[#334155] max-w-3xl">
+        Lihat perkiraan biaya naik bus, angkot JakLingko, Transjabodetabek, MRT, dan LRT sesuai aturan tarif 2027. Jalur di peta mengikuti jalan raya asli, lengkap dengan urutan potongan Kartu Tap.
+      </p>
+    </section>
+
+    <!-- Tahap 1: Profil Penumpang -->
+    <section id="tahap-1" aria-labelledby="heading-tahap-1" class="card-panel p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <p class="text-sm font-bold text-[#005596]">Tahap 1 dari 4</p>
+          <h2 id="heading-tahap-1" class="text-xl sm:text-2xl font-bold tracking-[-0.01em] text-[#0F172A]">
+            Siapa yang mau naik?
+          </h2>
+        </div>
+        <p class="text-sm text-[#475569]">Pilih profil penumpang di bawah ini.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" role="group" aria-label="Pilihan profil penumpang">
+        <button type="button" class="profile-card" data-profile="umum" aria-pressed="true">
+          <div class="flex items-start justify-between gap-2">
+            <span class="inline-flex items-center justify-center w-11 h-11 rounded-lg bg-[#EEF5FB] text-[#005596] border border-[#CBD5E1]">
+              <i data-lucide="briefcase" class="w-6 h-6" aria-hidden="true"></i>
+            </span>
+            <span class="profile-check-label text-xs font-bold px-2.5 py-1 rounded-md bg-[#005596] text-white">Dipilih</span>
+          </div>
+          <div>
+            <span class="block text-base font-extrabold text-[#0F172A]">Umum / Pekerja</span>
+            <span class="block text-sm text-[#334155] mt-0.5">Tarif normal berlaku sesuai kendaraan yang dinaiki.</span>
+          </div>
+        </button>
+
+        <button type="button" class="profile-card" data-profile="pelajar" aria-pressed="false">
+          <div class="flex items-start justify-between gap-2">
+            <span class="inline-flex items-center justify-center w-11 h-11 rounded-lg bg-[#EEF5FB] text-[#005596] border border-[#CBD5E1]">
+              <i data-lucide="graduation-cap" class="w-6 h-6" aria-hidden="true"></i>
+            </span>
+            <span class="profile-check-label hidden text-xs font-bold px-2.5 py-1 rounded-md bg-[#005596] text-white">Dipilih</span>
+          </div>
+          <div>
+            <span class="block text-base font-extrabold text-[#0F172A]">Mahasiswa / Pelajar</span>
+            <span class="block text-sm text-[#334155] mt-0.5">Gratis Rp 0 jika punya KLG, KJMU, atau KJP.</span>
+          </div>
+        </button>
+
+        <button type="button" class="profile-card" data-profile="lansia" aria-pressed="false">
+          <div class="flex items-start justify-between gap-2">
+            <span class="inline-flex items-center justify-center w-11 h-11 rounded-lg bg-[#DCFCE7] text-[#14532D] border border-[#16A34A]">
+              <i data-lucide="heart-handshake" class="w-6 h-6" aria-hidden="true"></i>
+            </span>
+            <span class="profile-check-label hidden text-xs font-bold px-2.5 py-1 rounded-md bg-[#005596] text-white">Dipilih</span>
+          </div>
+          <div>
+            <span class="block text-base font-extrabold text-[#0F172A]">Orang Tua / Lansia (60+ th)</span>
+            <span class="block text-sm text-[#334155] mt-0.5">Otomatis gratis Rp 0 dengan Kartu Layanan Gratis Lansia.</span>
+          </div>
+        </button>
+
+        <button type="button" class="profile-card" data-profile="anak" aria-pressed="false">
+          <div class="flex items-start justify-between gap-2">
+            <span class="inline-flex items-center justify-center w-11 h-11 rounded-lg bg-[#FFF7ED] text-[#9A3412] border border-[#F37021]">
+              <i data-lucide="baby" class="w-6 h-6" aria-hidden="true"></i>
+            </span>
+            <span class="profile-check-label hidden text-xs font-bold px-2.5 py-1 rounded-md bg-[#005596] text-white">Dipilih</span>
+          </div>
+          <div>
+            <span class="block text-base font-extrabold text-[#0F172A]">Anak-Anak</span>
+            <span class="block text-sm text-[#334155] mt-0.5">Gratis Rp 0 jika tinggi di bawah 90 cm atau punya KJP.</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Sub-pilihan Mahasiswa / Pelajar -->
+      <div id="sub-pelajar" class="hidden rounded-xl border-2 border-[#005596] bg-[#EEF5FB] p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-base font-extrabold text-[#0F172A]">Punya Kartu Layanan Gratis, KJMU, atau KJP?</p>
+            <p class="text-sm text-[#334155] mt-1">
+              Jika punya kartu yang aktif, tarif perjalanan reguler menjadi Rp 0 (Gratis).
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0" role="group" aria-label="Status kartu gratis pelajar">
+            <button type="button" id="pelajar-ya" class="btn-base btn-active-pill" aria-pressed="true">Ya, Punya (Rp 0)</button>
+            <button type="button" id="pelajar-tidak" class="btn-base btn-outline" aria-pressed="false">Tidak Punya</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kotak Info Ramah Lansia -->
+      <div id="sub-lansia" class="hidden rounded-xl border-2 border-[#16A34A] bg-[#DCFCE7] p-4 sm:p-5 space-y-3">
+        <div class="flex items-start gap-3">
+          <i data-lucide="badge-check" class="w-6 h-6 text-[#14532D] shrink-0 mt-0.5" aria-hidden="true"></i>
+          <div>
+            <p class="text-base font-extrabold text-[#14532D]">Tarif otomatis Rp 0 (Gratis) untuk Lansia usia 60 tahun ke atas</p>
+            <p class="text-sm text-[#14532D] mt-1">
+              Warga lanjut usia bisa memakai Kartu Layanan Gratis (KLG) Lansia (TJ Card) di bus TransJakarta dan angkot JakLingko.
+            </p>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg border border-[#16A34A] p-4 text-sm text-[#0F172A] space-y-2">
+          <p class="font-bold text-[#14532D]">Cara mendaftar dan memakai KLG Lansia:</p>
+          <ol class="list-decimal pl-5 space-y-1.5 text-[#334155]">
+            <li>Siapkan e-KTP (usia 60 tahun ke atas), Kartu Keluarga, dan pas foto terbaru.</li>
+            <li>Daftar lewat layanan pendaftaran Kartu Layanan Gratis TransJakarta atau loket cabang Bank DKI terdekat.</li>
+            <li>Setelah kartu jadi, tetap tempel kartu saat naik (Tap-In) dan saat turun (Tap-Out). Saldo terpotong Rp 0.</li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- Sub-pilihan Anak-Anak -->
+      <div id="sub-anak" class="hidden rounded-xl border-2 border-[#C2530E] bg-[#FFF7ED] p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-base font-extrabold text-[#0F172A]">Tinggi badan di bawah 90 cm atau punya KJP?</p>
+            <p class="text-sm text-[#334155] mt-1">
+              Anak dengan tinggi di bawah 90 cm (bisa digendong atau didampingi orang tua) atau pemegang KJP tidak dikenakan ongkos.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0" role="group" aria-label="Status gratis anak">
+            <button type="button" id="anak-ya" class="btn-base btn-active-pill" aria-pressed="true">Ya (Rp 0 Gratis)</button>
+            <button type="button" id="anak-tidak" class="btn-base btn-outline" aria-pressed="false">Tidak (Tarif Normal)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tahap 2: Pencarian Rute & Peta Jalan Raya Asli -->
+    <section id="tahap-2" aria-labelledby="heading-tahap-2" class="card-panel p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p class="text-sm font-bold text-[#005596]">Tahap 2 dari 4</p>
+          <h2 id="heading-tahap-2" class="text-xl sm:text-2xl font-bold tracking-[-0.01em] text-[#0F172A]">
+            Mau naik dari mana dan turun di mana?
+          </h2>
+        </div>
+
+        <div class="inline-flex rounded-xl border-2 border-[#005596] p-1 bg-[#EEF5FB] self-start sm:self-auto" role="tablist" aria-label="Mode pencarian rute">
+          <button
+            id="tab-mode-a"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-mode-a"
+            class="btn-base !min-h-[44px] !py-1.5 !px-3.5 !rounded-lg text-sm bg-[#005596] text-white border-0"
+          >
+            Cari Asal ke Tujuan
+          </button>
+          <button
+            id="tab-mode-b"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-mode-b"
+            class="btn-base !min-h-[44px] !py-1.5 !px-3.5 !rounded-lg text-sm bg-transparent text-[#005596] border-0"
+          >
+            Pilih Trayek Manual
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Kolom Kiri: Kontrol Pencarian / Builder -->
+        <div class="lg:col-span-5 space-y-4 min-w-0">
+          <!-- Mode A: Pencarian Pintar Asal -> Tujuan -->
+          <div id="panel-mode-a" role="tabpanel" aria-labelledby="tab-mode-a" class="space-y-4">
+            <div class="space-y-3 bg-[#F6F8FA] p-4 rounded-xl border border-[#CBD5E1]">
+              <div class="relative">
+                <label for="input-origin" class="block text-sm font-bold text-[#0F172A] mb-1.5">
+                  Dari Mana (Titik Awal)
+                </label>
+                <div class="relative">
+                  <input
+                    id="input-origin"
+                    type="text"
+                    class="control-input pr-11"
+                    placeholder="Contoh: Stasiun Cawang atau Cibinong"
+                    autocomplete="off"
+                    value="Stasiun Cawang"
+                  >
+                  <button
+                    type="button"
+                    id="clear-origin"
+                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 inline-flex items-center justify-center rounded-lg text-[#475569] hover:bg-[#EEF5FB] hover:text-[#005596]"
+                    aria-label="Hapus titik awal"
+                  >
+                    <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <div id="origin-suggestions" class="autocomplete-menu hidden" role="listbox" aria-label="Saran lokasi awal"></div>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="button" id="btn-swap-points" class="btn-base !min-h-[44px] !py-1.5 !px-3 btn-outline text-sm">
+                  <i data-lucide="arrow-up-down" class="w-4 h-4" aria-hidden="true"></i>
+                  <span>Tukar Asal &amp; Tujuan</span>
+                </button>
+              </div>
+
+              <div class="relative">
+                <label for="input-dest" class="block text-sm font-bold text-[#0F172A] mb-1.5">
+                  Mau Ke Mana (Tujuan)
+                </label>
+                <div class="relative">
+                  <input
+                    id="input-dest"
+                    type="text"
+                    class="control-input pr-11"
+                    placeholder="Contoh: PGC Luar atau Blok M"
+                    autocomplete="off"
+                    value="PGC Cililitan / PGC Luar"
+                  >
+                  <button
+                    type="button"
+                    id="clear-dest"
+                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 inline-flex items-center justify-center rounded-lg text-[#475569] hover:bg-[#EEF5FB] hover:text-[#005596]"
+                    aria-label="Hapus tujuan"
+                  >
+                    <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <div id="dest-suggestions" class="autocomplete-menu hidden" role="listbox" aria-label="Saran lokasi tujuan"></div>
+              </div>
+
+              <button type="button" id="btn-find-route" class="btn-base btn-primary w-full">
+                <i data-lucide="search" class="w-5 h-5" aria-hidden="true"></i>
+                <span>Cari Rute &amp; Hitung Tarif</span>
+              </button>
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-sm font-bold text-[#334155]">Contoh rute populer (ketuk untuk coba):</p>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="btn-base !min-h-[44px] !py-1.5 !px-3 btn-outline text-xs sm:text-sm quick-example-btn" data-from="Stasiun Cawang" data-to="PGC Cililitan / PGC Luar">
+                  Stasiun Cawang ke PGC Luar
+                </button>
+                <button type="button" class="btn-base !min-h-[44px] !py-1.5 !px-3 btn-outline text-xs sm:text-sm quick-example-btn" data-from="Cibinong / Bojong Gede" data-to="Terminal Blok M">
+                  Bojong Gede / Cibinong ke Blok M
+                </button>
+                <button type="button" class="btn-base !min-h-[44px] !py-1.5 !px-3 btn-outline text-xs sm:text-sm quick-example-btn" data-from="Tebet Eco Park" data-to="Bundaran HI">
+                  Tebet Eco Park ke Bundaran HI
+                </button>
+                <button type="button" class="btn-base !min-h-[44px] !py-1.5 !px-3 btn-outline text-xs sm:text-sm quick-example-btn" data-from="PGC Cililitan / PGC Luar" data-to="Terminal Kampung Rambutan">
+                  PGC Luar ke Kampung Rambutan
+                </button>
+              </div>
+            </div>
+
+            <!-- Status & Hasil Rekomendasi Rute Mode A -->
+            <div id="search-feedback" class="hidden rounded-xl p-3.5 text-sm font-semibold" role="status" aria-live="polite"></div>
+
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-base font-bold text-[#0F172A]">Pilihan rute yang bisa dipakai</h3>
+                <span id="route-options-count" class="text-xs font-bold text-[#475569]"></span>
+              </div>
+              <div id="route-recommendations" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <!-- Mode B: Pilih Trayek Manual + Transit -->
+          <div id="panel-mode-b" role="tabpanel" aria-labelledby="tab-mode-b" class="hidden space-y-4">
+            <div class="bg-[#F6F8FA] p-3.5 rounded-xl border border-[#CBD5E1] text-sm text-[#334155]">
+              Pilih langsung nomor angkot, koridor bus, kereta, atau layanan khusus. Anda bisa menambah sampai 3 langkah perjalanan (transit).
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-sm font-bold text-[#334155]">Pintasan trayek sering dicari:</p>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="btn-base !min-h-[44px] !py-1 !px-3 btn-outline text-xs quick-manual-route" data-route-id="JAK-43B">
+                  <span class="route-tag route-tag-mikro">JAK-43B</span>
+                  <span>Tongtek - PGC Luar</span>
+                </button>
+                <button type="button" class="btn-base !min-h-[44px] !py-1 !px-3 btn-outline text-xs quick-manual-route" data-route-id="K1">
+                  <span class="route-tag route-tag-brt">Koridor 1</span>
+                  <span>Blok M - Kota</span>
+                </button>
+                <button type="button" class="btn-base !min-h-[44px] !py-1 !px-3 btn-outline text-xs quick-manual-route" data-route-id="TJB-BGR">
+                  <span class="route-tag route-tag-tjb">Bogor</span>
+                  <span>Cibinong - Blok M</span>
+                </button>
+                <button type="button" class="btn-base !min-h-[44px] !py-1 !px-3 btn-outline text-xs quick-manual-route" data-route-id="MRT-NS">
+                  <span class="route-tag route-tag-rail">MRT</span>
+                  <span>Lebak Bulus - HI</span>
+                </button>
+                <button type="button" class="btn-base !min-h-[44px] !py-1 !px-3 btn-outline text-xs quick-manual-route" data-route-id="RT-1T">
+                  <span class="route-tag route-tag-special">Royaltrans</span>
+                  <span>Rp 35.000</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="manual-steps-list" class="space-y-3.5"></div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" id="btn-add-transit" class="btn-base btn-accent-orange flex-1">
+                <i data-lucide="plus-circle" class="w-5 h-5" aria-hidden="true"></i>
+                <span>Tambah Sambung Kendaraan (Transit)</span>
+              </button>
+            </div>
+            <p id="manual-limit-note" class="hidden text-xs font-semibold text-[#475569]">
+              Batas maksimal 3 langkah perjalanan sudah tercapai.
+            </p>
+          </div>
+        </div>
+
+        <!-- Kolom Kanan: Peta Interaktif Leaflet + Ringkasan Jalur -->
+        <div class="lg:col-span-7 space-y-3 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
+              <i data-lucide="map" class="w-5 h-5 text-[#005596]" aria-hidden="true"></i>
+              <span>Peta Jalan Raya Jabodetabek</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="osrm-status-badge" class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-md bg-[#EEF5FB] text-[#005596] border border-[#CBD5E1]" role="status" aria-live="polite">
+                Menyiapkan peta rute...
+              </span>
+              <button type="button" id="btn-fit-map" class="btn-base !min-h-[44px] !py-1 !px-3 btn-outline text-xs sm:text-sm">
+                <i data-lucide="maximize-2" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Paskan Peta</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="sijak-map" role="region" aria-label="Peta rute perjalanan Jabodetabek"></div>
+
+          <div class="bg-[#F6F8FA] border border-[#CBD5E1] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#F37021] border border-[#9A3412] inline-block" aria-hidden="true"></span>
+                JakLingko
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#005596] inline-block" aria-hidden="true"></span>
+                Bus TransJakarta
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#15803D] inline-block" aria-hidden="true"></span>
+                Transjabodetabek
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#1E293B] inline-block" aria-hidden="true"></span>
+                MRT / LRT
+              </span>
+            </div>
+            <div class="font-extrabold text-[#005596] tabular-nums">
+              Jarak tempuh: <span id="map-distance-value">0,0 km</span>
+            </div>
+          </div>
+
+          <!-- Ringkasan Langkah Perjalanan Aktif -->
+          <div id="active-route-summary" class="bg-white border border-[#CBD5E1] rounded-xl p-4 space-y-2.5">
+            <h3 class="text-sm font-bold text-[#0F172A]">Rute yang sedang dipilih</h3>
+            <div id="active-steps-visual" class="space-y-2 text-sm text-[#334155]"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tahap 3: Kalkulator Waktu Berangkat & Pulang -->
+    <section id="tahap-3" aria-labelledby="heading-tahap-3" class="card-panel p-5 sm:p-6 space-y-5">
+      <div>
+        <p class="text-sm font-bold text-[#005596]">Tahap 3 dari 4</p>
+        <h2 id="heading-tahap-3" class="text-xl sm:text-2xl font-bold tracking-[-0.01em] text-[#0F172A]">
+          Jam berapa berangkat dan pulangnya?
+        </h2>
+        <p class="text-sm text-[#334155] mt-1">
+          Aturan tarif 2027 memakai batas waktu 3 jam (180 menit) sejak tempel kartu pertama.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <div class="md:col-span-5 space-y-3">
+          <p class="text-sm font-bold text-[#0F172A]">Jenis Perjalanan</p>
+          <div class="grid grid-cols-2 gap-2.5" role="group" aria-label="Pilih sekali jalan atau pergi pulang">
+            <button type="button" id="trip-oneway" class="btn-base btn-outline" aria-pressed="false">
+              <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Sekali Jalan</span>
+            </button>
+            <button type="button" id="trip-roundtrip" class="btn-base btn-active-pill" aria-pressed="true">
+              <i data-lucide="repeat" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Pergi - Pulang (PP)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <label for="time-depart" class="block text-sm font-bold text-[#0F172A]">
+              Jam Berangkat
+            </label>
+            <input id="time-depart" type="time" value="06:00" class="control-input tabular-nums text-lg font-bold">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class="btn-base !min-h-[44px] !py-1 !px-2.5 btn-outline text-xs preset-time-btn" data-target="time-depart" data-val="06:00">06:00</button>
+              <button type="button" class="btn-base !min-h-[44px] !py-1 !px-2.5 btn-outline text-xs preset-time-btn" data-target="time-depart" data-val="08:00">08:00</button>
+              <button type="button" class="btn-base !min-h-[44px] !py-1 !px-2.5 btn-outline text-xs preset-time-btn" data-target="time-depart" data-val="10:00">10:00</button>
+            </div>
+          </div>
+
+          <div id="return-time-wrapper" class="space-y-2">
+            <label for="time-return" class="block text-sm font-bold text-[#0F172A]">
+              Jam Pulang
+            </label>
+            <input id="time-return" type="time" value="12:00" class="control-input tabular-nums text-lg font-bold">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class="btn-base !min-h-[44px] !py-1 !px-2.5 btn-outline text-xs preset-time-btn" data-target="time-return" data-val="08:00">08:00 (&lt;3 jam)</button>
+              <button type="button" class="btn-base !min-h-[44px] !py-1 !px-2.5 btn-outline text-xs preset-time-btn" data-target="time-return" data-val="12:00">12:00 (6 jam)</button>
+              <button type="button" class="btn-base !min-h-[44px] !py-1 !px-2.5 btn-outline text-xs preset-time-btn" data-target="time-return" data-val="17:00">17:00</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status Selisih Waktu Pergi vs Pulang -->
+      <div id="time-window-notice" class="rounded-xl p-4 border-2" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- Tahap 4: Hasil Besar, Simulasi Potongan Saldo & Edukasi Keluarga -->
+    <section id="tahap-4" aria-labelledby="heading-tahap-4" class="space-y-5">
+      <!-- Kotak Peringatan Kuning Saldo Minimal -->
+      <div id="min-balance-warning" class="rounded-xl border-2 border-[#B45309] bg-[#FEF3C7] p-4 sm:p-5 flex items-start gap-3.5 text-[#422006]" role="alert">
+        <i data-lucide="alert-triangle" class="w-7 h-7 text-[#92400E] shrink-0 mt-0.5" aria-hidden="true"></i>
+        <div class="space-y-1">
+          <p class="text-base sm:text-lg font-extrabold leading-snug">
+            Pastikan saldo Kartu Tap minimal Rp 10.000 sebelum berangkat agar pintu otomatis terbuka.
+          </p>
+          <p id="min-balance-extra" class="text-sm font-medium text-[#422006] hidden"></p>
+        </div>
+      </div>
+
+      <!-- Papan Hasil Ongkos Besar -->
+      <div class="card-panel result-hero-card p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-bold text-[#005596]">Tahap 4 dari 4</p>
+            <h2 id="heading-tahap-4" class="text-xl sm:text-2xl font-bold tracking-[-0.01em] text-[#0F172A]">
+              Perkiraan ongkos perjalanan
+            </h2>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-read-result" class="btn-base btn-primary">
+              <i data-lucide="volume-2" class="w-5 h-5" aria-hidden="true"></i>
+              <span>Bacakan Rincian Ini</span>
+            </button>
+            <button type="button" id="btn-reset-all" class="btn-base btn-outline">
+              <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Ulang dari Awal</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Lencana Layanan Khusus jika ada -->
+        <div id="special-service-badge" class="hidden rounded-xl border-2 border-[#475569] bg-[#F1F5F9] p-3.5 text-sm font-bold text-[#0F172A] flex items-start gap-2.5">
+          <i data-lucide="info" class="w-5 h-5 text-[#005596] shrink-0 mt-0.5" aria-hidden="true"></i>
+          <span id="special-service-badge-text"></span>
+        </div>
+
+        <!-- Angka Tagihan Ekstra Besar -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4 rounded-xl border-2 border-[#CBD5E1] bg-[#F6F8FA] p-4 sm:p-5 flex flex-col justify-between gap-2">
+            <span class="text-sm font-bold text-[#334155]">Biaya Berangkat</span>
+            <p id="fare-depart" class="text-3xl sm:text-4xl font-extrabold text-[#0F172A] tabular-nums">Rp 2.000</p>
+            <p id="fare-depart-note" class="text-xs sm:text-sm font-medium text-[#475569]"></p>
+          </div>
+
+          <div class="md:col-span-4 rounded-xl border-2 border-[#CBD5E1] bg-[#F6F8FA] p-4 sm:p-5 flex flex-col justify-between gap-2">
+            <span class="text-sm font-bold text-[#334155]">Biaya Pulang</span>
+            <p id="fare-return" class="text-3xl sm:text-4xl font-extrabold text-[#0F172A] tabular-nums">Rp 2.000</p>
+            <p id="fare-return-note" class="text-xs sm:text-sm font-medium text-[#475569]"></p>
+          </div>
+
+          <div id="total-box" class="md:col-span-4 rounded-xl border-2 border-[#005596] bg-[#005596] text-white p-4 sm:p-5 flex flex-col justify-between gap-2">
+            <span class="text-sm font-bold text-white/95">Total Sehari</span>
+            <p id="fare-total" class="text-4xl sm:text-5xl font-extrabold text-white tabular-nums leading-none">Rp 4.000</p>
+            <p id="fare-total-note" class="text-xs sm:text-sm font-semibold text-white/95"></p>
+          </div>
+        </div>
+
+        <!-- Penjelasan Ramah Aturan Tarif -->
+        <div id="fare-explanation-box" class="rounded-xl bg-[#EEF5FB] border border-[#005596] p-4 text-sm sm:text-base text-[#0F172A] space-y-1.5">
+          <p class="font-bold text-[#005596]">Kenapa ongkosnya segini?</p>
+          <p id="fare-explanation-text" class="text-[#0F172A]"></p>
+        </div>
+
+        <!-- Simulasi Kronologis Potongan Saldo per Tap -->
+        <div class="pt-2 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-bold text-[#0F172A]">Urutan potongan saldo saat tempel kartu</h3>
+              <p class="text-sm text-[#475569]">
+                Urutan potongan saldo di mesin tap agar Anda tidak kaget saat melihat saldo terpotong bertahap.
+              </p>
+            </div>
+            <span id="tap-count-label" class="text-sm font-bold text-[#005596] tabular-nums"></span>
+          </div>
+
+          <ol id="tap-timeline" class="space-y-3 list-none p-0 m-0"></ol>
+        </div>
+      </div>
+
+      <!-- Banner Pengingat Visual Tap-Out di Bagian Bawah -->
+      <aside aria-label="Pengingat tempel kartu keluar" class="rounded-xl border-2 border-[#C2530E] bg-[#F37021] text-[#111827] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+        <div class="w-14 h-14 rounded-xl bg-white border-2 border-[#111827] flex items-center justify-center shrink-0">
+          <i data-lucide="credit-card" class="w-8 h-8 text-[#111827]" aria-hidden="true"></i>
+        </div>
+        <div class="space-y-1">
+          <p class="text-lg sm:text-xl font-extrabold text-[#111827] leading-snug">
+            Jangan lupa tempel kartu (Tap-Out) saat turun dari angkot atau bus agar kartu tidak terblokir!
+          </p>
+          <p class="text-sm sm:text-base font-semibold text-[#111827]">
+            Jika suatu saat kartu terblokir karena lupa tempel keluar, Anda bisa mengaktifkannya lagi di mesin cek saldo halte atau minta bantuan petugas.
+          </p>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="mt-10 border-t-2 border-[#CBD5E1] bg-white">
+    <div class="container-sijak py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-[#475569]">
+      <p class="font-semibold text-[#0F172A]">
+        SiJak, alat cek ongkos dan rute TransJakarta untuk keluarga.
+      </p>
+      <p>
+        Peta jalan memakai OpenStreetMap &amp; Leaflet.js, jalur mengikuti jalan raya OSRM. Tarif mengikuti acuan integrasi 2027.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Master stop coordinates across Jabodetabek (lat, lng, aliases for easy search)
+      const STOPS = {
+        tongtek: { id: 'tongtek', name: 'Tongtek Bukit Duri', area: 'Jakarta Selatan', lat: -6.2248, lng: 106.8588, aliases: ['tongtek', 'bukit duri'] },
+        st_tebet: { id: 'st_tebet', name: 'Stasiun Tebet', area: 'Jakarta Selatan', lat: -6.2261, lng: 106.8582, aliases: ['tebet', 'stasiun tebet'] },
+        tebet_eco: { id: 'tebet_eco', name: 'Tebet Eco Park', area: 'Jakarta Selatan', lat: -6.2383, lng: 106.8530, aliases: ['tebet eco park', 'taman tebet'] },
+        cawang_cikoko: { id: 'cawang_cikoko', name: 'Cikoko / MT Haryono', area: 'Jakarta Selatan', lat: -6.2433, lng: 106.8584, aliases: ['cikoko', 'mt haryono'] },
+        st_cawang: { id: 'st_cawang', name: 'Stasiun Cawang', area: 'Jakarta Timur', lat: -6.2427, lng: 106.8589, aliases: ['stasiun cawang', 'cawang krl', 'cawang'] },
+        lrt_cawang: { id: 'lrt_cawang', name: 'Stasiun LRT Cawang', area: 'Jakarta Timur', lat: -6.2456, lng: 106.8712, aliases: ['lrt cawang', 'cawang lrt'] },
+        cawang_uki: { id: 'cawang_uki', name: 'Cawang UKI', area: 'Jakarta Timur', lat: -6.2504, lng: 106.8732, aliases: ['uki', 'cawang uki', 'cawang sentral'] },
+        pgc_luar: { id: 'pgc_luar', name: 'PGC Cililitan / PGC Luar', area: 'Jakarta Timur', lat: -6.2623, lng: 106.8662, aliases: ['pgc', 'pgc luar', 'pgc cililitan', 'cililitan'] },
+        kp_melayu: { id: 'kp_melayu', name: 'Kampung Melayu', area: 'Jakarta Timur', lat: -6.2246, lng: 106.8669, aliases: ['kampung melayu', 'kp melayu'] },
+        st_jatinegara: { id: 'st_jatinegara', name: 'Stasiun Jatinegara', area: 'Jakarta Timur', lat: -6.2152, lng: 106.8703, aliases: ['jatinegara'] },
+        pasar_enjo: { id: 'pasar_enjo', name: 'Pasar Enjo', area: 'Jakarta Timur', lat: -6.2125, lng: 106.8788, aliases: ['pasar enjo', 'pisangan'] },
+        rawamangun: { id: 'rawamangun', name: 'Pemuda Rawamangun', area: 'Jakarta Timur', lat: -6.1932, lng: 106.8895, aliases: ['rawamangun', 'pemuda'] },
+        pulogadung: { id: 'pulogadung', name: 'Terminal Pulogadung', area: 'Jakarta Timur', lat: -6.1835, lng: 106.9094, aliases: ['pulogadung', 'pulo gadung'] },
+        blok_m: { id: 'blok_m', name: 'Terminal Blok M', area: 'Jakarta Selatan', lat: -6.2435, lng: 106.8017, aliases: ['blok m', 'blok m bca', 'terminal blok m'] },
+        csw_asean: { id: 'csw_asean', name: 'CSW / ASEAN', area: 'Jakarta Selatan', lat: -6.2397, lng: 106.7985, aliases: ['csw', 'asean', 'kejaksaan agung'] },
+        senayan: { id: 'senayan', name: 'Senayan / GBK', area: 'Jakarta Pusat', lat: -6.2254, lng: 106.8054, aliases: ['senayan', 'gbk', 'istora', 'gelora bung karno'] },
+        semanggi: { id: 'semanggi', name: 'Semanggi', area: 'Jakarta Selatan', lat: -6.2208, lng: 106.8135, aliases: ['semanggi', 'bendungan hilir'] },
+        dukuh_atas: { id: 'dukuh_atas', name: 'Dukuh Atas / Sudirman', area: 'Jakarta Pusat', lat: -6.2008, lng: 106.8228, aliases: ['dukuh atas', 'sudirman', 'galunggung', 'bni city'] },
+        bundaran_hi: { id: 'bundaran_hi', name: 'Bundaran HI', area: 'Jakarta Pusat', lat: -6.1950, lng: 106.8230, aliases: ['bundaran hi', 'hi', 'grand indonesia', 'thamrin'] },
+        sarinah: { id: 'sarinah', name: 'Sarinah', area: 'Jakarta Pusat', lat: -6.1873, lng: 106.8235, aliases: ['sarinah'] },
+        monas: { id: 'monas', name: 'Monas', area: 'Jakarta Pusat', lat: -6.1767, lng: 106.8228, aliases: ['monas', 'irti monas', 'gambir'] },
+        balai_kota: { id: 'balai_kota', name: 'Balai Kota', area: 'Jakarta Pusat', lat: -6.1812, lng: 106.8286, aliases: ['balai kota', 'balaikota'] },
+        harmoni: { id: 'harmoni', name: 'Harmoni', area: 'Jakarta Pusat', lat: -6.1665, lng: 106.8204, aliases: ['harmoni'] },
+        glodok: { id: 'glodok', name: 'Glodok', area: 'Jakarta Barat', lat: -6.1436, lng: 106.8154, aliases: ['glodok', 'mangga besar'] },
+        kota: { id: 'kota', name: 'Stasiun Jakarta Kota', area: 'Jakarta Barat', lat: -6.1376, lng: 106.8146, aliases: ['kota', 'kota tua', 'stasiun kota'] },
+        kp_rambutan: { id: 'kp_rambutan', name: 'Terminal Kampung Rambutan', area: 'Jakarta Timur', lat: -6.3095, lng: 106.8825, aliases: ['kampung rambutan', 'kp rambutan', 'rambutan'] },
+        pasar_rebo: { id: 'pasar_rebo', name: 'Pasar Rebo', area: 'Jakarta Timur', lat: -6.3055, lng: 106.8655, aliases: ['pasar rebo'] },
+        bidara_cina: { id: 'bidara_cina', name: 'Bidara Cina', area: 'Jakarta Timur', lat: -6.2335, lng: 106.8680, aliases: ['bidara cina', 'otista'] },
+        pinang_ranti: { id: 'pinang_ranti', name: 'Terminal Pinang Ranti', area: 'Jakarta Timur', lat: -6.2908, lng: 106.8896, aliases: ['pinang ranti'] },
+        tamini: { id: 'tamini', name: 'Tamini Square / TMII', area: 'Jakarta Timur', lat: -6.2905, lng: 106.8812, aliases: ['tamini', 'taman mini', 'tmii'] },
+        pancoran: { id: 'pancoran', name: 'Pancoran', area: 'Jakarta Selatan', lat: -6.2422, lng: 106.8414, aliases: ['pancoran'] },
+        kuningan: { id: 'kuningan', name: 'Kuningan / Rasuna Said', area: 'Jakarta Selatan', lat: -6.2240, lng: 106.8328, aliases: ['kuningan', 'rasuna said', 'setiabudi'] },
+        tendean: { id: 'tendean', name: 'Tendean / Tegal Mampang', area: 'Jakarta Selatan', lat: -6.2403, lng: 106.8256, aliases: ['tendean', 'tegal mampang'] },
+        mampang: { id: 'mampang', name: 'Mampang Prapatan', area: 'Jakarta Selatan', lat: -6.2496, lng: 106.8267, aliases: ['mampang'] },
+        pejaten: { id: 'pejaten', name: 'Pejaten', area: 'Jakarta Selatan', lat: -6.2804, lng: 106.8289, aliases: ['pejaten', 'pasar minggu'] },
+        ragunan: { id: 'ragunan', name: 'Ragunan', area: 'Jakarta Selatan', lat: -6.3061, lng: 106.8199, aliases: ['ragunan', 'kebun binatang'] },
+        slipi: { id: 'slipi', name: 'Slipi', area: 'Jakarta Barat', lat: -6.2015, lng: 106.7995, aliases: ['slipi'] },
+        grogol: { id: 'grogol', name: 'Terminal Grogol', area: 'Jakarta Barat', lat: -6.1668, lng: 106.7897, aliases: ['grogol', 'citraland', 'trisakti'] },
+        pluit: { id: 'pluit', name: 'Pluit', area: 'Jakarta Utara', lat: -6.1157, lng: 106.7905, aliases: ['pluit', 'penjaringan'] },
+        kalideres: { id: 'kalideres', name: 'Terminal Kalideres', area: 'Jakarta Barat', lat: -6.1544, lng: 106.7057, aliases: ['kalideres'] },
+        rawa_buaya: { id: 'rawa_buaya', name: 'Rawa Buaya', area: 'Jakarta Barat', lat: -6.1610, lng: 106.7375, aliases: ['rawa buaya', 'cengkareng'] },
+        ciledug: { id: 'ciledug', name: 'Puri Beta Ciledug', area: 'Tangerang', lat: -6.2300, lng: 106.7222, aliases: ['ciledug', 'puri beta'] },
+        petukangan: { id: 'petukangan', name: 'Petukangan', area: 'Jakarta Selatan', lat: -6.2368, lng: 106.7475, aliases: ['petukangan', 'cipulir'] },
+        kebayoran: { id: 'kebayoran', name: 'Kebayoran Lama', area: 'Jakarta Selatan', lat: -6.2385, lng: 106.7825, aliases: ['kebayoran lama', 'mayestik'] },
+        tanah_abang: { id: 'tanah_abang', name: 'Stasiun Tanah Abang', area: 'Jakarta Pusat', lat: -6.1856, lng: 106.8108, aliases: ['tanah abang', 'pasar tanah abang'] },
+        cideng: { id: 'cideng', name: 'Cideng', area: 'Jakarta Pusat', lat: -6.1740, lng: 106.8115, aliases: ['cideng'] },
+        palmerah: { id: 'palmerah', name: 'Palmerah', area: 'Jakarta Barat', lat: -6.2072, lng: 106.7975, aliases: ['palmerah'] },
+        kebon_jeruk: { id: 'kebon_jeruk', name: 'Kebon Jeruk', area: 'Jakarta Barat', lat: -6.1912, lng: 106.7685, aliases: ['kebon jeruk'] },
+        meruya: { id: 'meruya', name: 'Meruya', area: 'Jakarta Barat', lat: -6.2098, lng: 106.7392, aliases: ['meruya', 'meruya ilir'] },
+        tanjung_duren: { id: 'tanjung_duren', name: 'Tanjung Duren', area: 'Jakarta Barat', lat: -6.1782, lng: 106.7852, aliases: ['tanjung duren'] },
+        puri_indah: { id: 'puri_indah', name: 'Puri Indah', area: 'Jakarta Barat', lat: -6.1880, lng: 106.7358, aliases: ['puri indah', 'kembangan'] },
+        tj_priok: { id: 'tj_priok', name: 'Terminal Tanjung Priok', area: 'Jakarta Utara', lat: -6.1105, lng: 106.8816, aliases: ['tanjung priok', 'priok'] },
+        koja: { id: 'koja', name: 'Koja', area: 'Jakarta Utara', lat: -6.1172, lng: 106.8980, aliases: ['koja'] },
+        pasar_ular: { id: 'pasar_ular', name: 'Pasar Ular', area: 'Jakarta Utara', lat: -6.1225, lng: 106.9060, aliases: ['pasar ular'] },
+        plumpang: { id: 'plumpang', name: 'Plumpang Semper', area: 'Jakarta Utara', lat: -6.1328, lng: 106.9022, aliases: ['plumpang', 'semper'] },
+        cipinang: { id: 'cipinang', name: 'Cipinang Muara', area: 'Jakarta Timur', lat: -6.2286, lng: 106.8915, aliases: ['cipinang'] },
+        pondok_bambu: { id: 'pondok_bambu', name: 'Pondok Bambu', area: 'Jakarta Timur', lat: -6.2348, lng: 106.9060, aliases: ['pondok bambu'] },
+        duren_sawit: { id: 'duren_sawit', name: 'Duren Sawit', area: 'Jakarta Timur', lat: -6.2320, lng: 106.9212, aliases: ['duren sawit'] },
+        halim: { id: 'halim', name: 'Halim Perdanakusuma', area: 'Jakarta Timur', lat: -6.2654, lng: 106.8895, aliases: ['halim', 'bandara halim', 'stasiun kcjb halim'] },
+        kp_pulo: { id: 'kp_pulo', name: 'Makasar / Kampung Pulo', area: 'Jakarta Timur', lat: -6.2755, lng: 106.8842, aliases: ['kampung pulo', 'makasar'] },
+        cempaka_mas: { id: 'cempaka_mas', name: 'Cempaka Mas', area: 'Jakarta Pusat', lat: -6.1763, lng: 106.8758, aliases: ['cempaka mas', 'cempaka putih'] },
+        senen: { id: 'senen', name: 'Senen', area: 'Jakarta Pusat', lat: -6.1788, lng: 106.8424, aliases: ['senen', 'stasiun pasar senen'] },
+        kwitang: { id: 'kwitang', name: 'Kwitang', area: 'Jakarta Pusat', lat: -6.1803, lng: 106.8355, aliases: ['kwitang'] },
+        matraman: { id: 'matraman', name: 'Matraman', area: 'Jakarta Timur', lat: -6.2010, lng: 106.8588, aliases: ['matraman'] },
+        salemba: { id: 'salemba', name: 'Salemba', area: 'Jakarta Pusat', lat: -6.1915, lng: 106.8505, aliases: ['salemba', 'rscm'] },
+        kemayoran: { id: 'kemayoran', name: 'Kemayoran', area: 'Jakarta Pusat', lat: -6.1575, lng: 106.8458, aliases: ['kemayoran'] },
+        ancol: { id: 'ancol', name: 'Ancol', area: 'Jakarta Utara', lat: -6.1268, lng: 106.8315, aliases: ['ancol', 'dufan'] },
+        lebak_bulus: { id: 'lebak_bulus', name: 'Stasiun MRT Lebak Bulus', area: 'Jakarta Selatan', lat: -6.2894, lng: 106.7749, aliases: ['lebak bulus', 'mrt lebak bulus'] },
+        fatmawati: { id: 'fatmawati', name: 'Fatmawati', area: 'Jakarta Selatan', lat: -6.2925, lng: 106.7927, aliases: ['fatmawati', 'cilandak'] },
+        cinere: { id: 'cinere', name: 'Cinere', area: 'Depok', lat: -6.3320, lng: 106.7824, aliases: ['cinere'] },
+        kemang: { id: 'kemang', name: 'Kemang', area: 'Jakarta Selatan', lat: -6.2605, lng: 106.8135, aliases: ['kemang'] },
+        bogor: { id: 'bogor', name: 'Terminal Baranangsiang Bogor', area: 'Bogor', lat: -6.6019, lng: 106.8065, aliases: ['bogor', 'baranangsiang', 'kebun raya'] },
+        cibinong: { id: 'cibinong', name: 'Cibinong / Bojong Gede', area: 'Kab. Bogor', lat: -6.4840, lng: 106.8285, aliases: ['cibinong', 'bojong gede', 'bojonggede', 'pemda cibinong'] },
+        cibubur: { id: 'cibubur', name: 'Cibubur / Stasiun LRT Harjamukti', area: 'Depok / Jakarta Timur', lat: -6.3733, lng: 106.8950, aliases: ['cibubur', 'harjamukti', 'cibubur junction'] },
+        ciracas: { id: 'ciracas', name: 'Ciracas', area: 'Jakarta Timur', lat: -6.3235, lng: 106.8872, aliases: ['ciracas'] },
+        depok: { id: 'depok', name: 'Terminal Margonda Depok', area: 'Depok', lat: -6.3910, lng: 106.8235, aliases: ['depok', 'margonda', 'terminal depok'] },
+        ui: { id: 'ui', name: 'Universitas Indonesia', area: 'Depok', lat: -6.3606, lng: 106.8317, aliases: ['ui', 'universitas indonesia', 'pondok cina'] },
+        lenteng_agung: { id: 'lenteng_agung', name: 'Lenteng Agung', area: 'Jakarta Selatan', lat: -6.3305, lng: 106.8350, aliases: ['lenteng agung'] },
+        bekasi: { id: 'bekasi', name: 'Summarecon / Terminal Bekasi', area: 'Bekasi', lat: -6.2368, lng: 107.0010, aliases: ['bekasi', 'summarecon bekasi', 'terminal bekasi'] },
+        jatibening: { id: 'jatibening', name: 'Jatibening', area: 'Bekasi', lat: -6.2562, lng: 106.9518, aliases: ['jatibening', 'bekasi barat'] },
+        bsd: { id: 'bsd', name: 'BSD City / Serpong', area: 'Tangerang Selatan', lat: -6.3025, lng: 106.6435, aliases: ['bsd', 'serpong', 'tangsel', 'tangerang selatan'] },
+        alam_sutera: { id: 'alam_sutera', name: 'Alam Sutera / Tangerang', area: 'Tangerang', lat: -6.2240, lng: 106.6540, aliases: ['tangerang', 'alam sutera', 'karawaci'] },
+        rawa_bokor: { id: 'rawa_bokor', name: 'Rawa Bokor', area: 'Tangerang', lat: -6.1245, lng: 106.6880, aliases: ['rawa bokor'] },
+        bandara_soetta: { id: 'bandara_soetta', name: 'Bandara Soekarno-Hatta', area: 'Tangerang', lat: -6.1256, lng: 106.6559, aliases: ['bandara', 'soekarno hatta', 'soetta', 'cgk'] }
+      };
+
+      // 26 authentic Jabodetabek routes across all 5 service categories
+      const ROUTES = [
+        // Mikrotrans JakLingko (8)
+        { id: 'JAK-43B', code: 'JAK-43B', name: 'Tongtek - Tebet Eco Park - PGC Luar', category: 'mikrotrans', label: 'Angkot JakLingko', stops: ['tongtek', 'st_tebet', 'tebet_eco', 'cawang_cikoko', 'st_cawang', 'cawang_uki', 'pgc_luar'] },
+        { id: 'JAK-41', code: 'JAK-41', name: 'Kampung Melayu - Pulogadung', category: 'mikrotrans', label: 'Angkot JakLingko', stops: ['kp_melayu', 'st_jatinegara', 'pasar_enjo', 'rawamangun', 'pulogadung'] },
+        { id: 'JAK-01', code: 'JAK-01', name: 'Tanjung Priok - Plumpang', category: 'mikrotrans', label: 'Angkot JakLingko', stops: ['tj_priok', 'koja', 'pasar_ular', 'plumpang'] },
+        { id: 'JAK-02', code: 'JAK-02', name: 'Kampung Melayu - Duren Sawit', category: 'mikrotrans', label: 'Angkot JakLingko', stops: ['kp_melayu', 'cipinang', 'pondok_bambu', 'duren_sawit'] },
+        { id: 'JAK-10', code: 'JAK-10', name: 'Tanah Abang - Stasiun Kota', category: 'mikrotrans', label: 'Angkot JakLingko', stops: ['tanah_abang', 'cideng', 'harmoni', 'glodok', 'kota'] },
+        { id: 'JAK-14', code: 'JAK-14', name: 'Tanah Abang - Meruya', category: 'mikrotrans', label: 'Angkot JakLingko', stops: ['tanah_abang', 'palmerah', 'kebon_jeruk', 'meruya'] },
+        { id: 'JAK-30', code: 'JAK-30', name: 'Grogol - Meruya via Puri Indah', category: 'mikrotrans', label: 'Angkot JakLingko', stops: ['grogol', 'tanjung_duren', 'puri_indah', 'meruya'] },
+        { id: 'JAK-75', code: 'JAK-75', name: 'PGC Cililitan - Halim - Kampung Pulo', category: 'mikrotrans', label: 'Angkot JakLingko', stops: ['pgc_luar', 'cawang_uki', 'halim', 'kp_pulo'] },
+
+        // Koridor BRT TransJakarta (8)
+        { id: 'K1', code: 'Koridor 1', name: 'Blok M - Kota', category: 'brt', label: 'Bus TransJakarta', stops: ['blok_m', 'csw_asean', 'senayan', 'semanggi', 'dukuh_atas', 'bundaran_hi', 'sarinah', 'monas', 'harmoni', 'glodok', 'kota'] },
+        { id: 'K2', code: 'Koridor 2', name: 'Pulogadung - Monas', category: 'brt', label: 'Bus TransJakarta', stops: ['pulogadung', 'rawamangun', 'cempaka_mas', 'senen', 'kwitang', 'balai_kota', 'monas'] },
+        { id: 'K3', code: 'Koridor 3', name: 'Kalideres - Monas', category: 'brt', label: 'Bus TransJakarta', stops: ['kalideres', 'rawa_buaya', 'grogol', 'harmoni', 'monas'] },
+        { id: 'K5', code: 'Koridor 5', name: 'Kampung Melayu - Ancol', category: 'brt', label: 'Bus TransJakarta', stops: ['kp_melayu', 'st_jatinegara', 'matraman', 'salemba', 'senen', 'kemayoran', 'ancol'] },
+        { id: 'K6', code: 'Koridor 6', name: 'Ragunan - Dukuh Atas', category: 'brt', label: 'Bus TransJakarta', stops: ['ragunan', 'pejaten', 'mampang', 'tendean', 'kuningan', 'dukuh_atas'] },
+        { id: 'K7', code: 'Koridor 7', name: 'Kampung Rambutan - Kampung Melayu', category: 'brt', label: 'Bus TransJakarta', stops: ['kp_rambutan', 'pasar_rebo', 'pgc_luar', 'cawang_uki', 'bidara_cina', 'kp_melayu'] },
+        { id: 'K9', code: 'Koridor 9', name: 'Pinang Ranti - Pluit', category: 'brt', label: 'Bus TransJakarta', stops: ['pinang_ranti', 'tamini', 'cawang_uki', 'st_cawang', 'pancoran', 'tendean', 'semanggi', 'slipi', 'grogol', 'pluit'] },
+        { id: 'K13', code: 'Koridor 13', name: 'Puri Beta Ciledug - Tendean', category: 'brt', label: 'Bus TransJakarta', stops: ['ciledug', 'petukangan', 'kebayoran', 'csw_asean', 'tendean'] },
+
+        // Transjabodetabek / Penyangga (4)
+        { id: 'TJB-BGR', code: 'TJB Bogor', name: 'Bogor / Cibinong - Blok M', category: 'transjabodetabek', label: 'Transjabodetabek', stops: ['bogor', 'cibinong', 'cibubur', 'cawang_uki', 'pancoran', 'blok_m'] },
+        { id: 'TJB-DPK', code: 'TJB Depok', name: 'Depok - Cawang UKI', category: 'transjabodetabek', label: 'Transjabodetabek', stops: ['depok', 'ui', 'lenteng_agung', 'pasar_rebo', 'cawang_uki'] },
+        { id: 'TJB-BKS', code: 'TJB Bekasi', name: 'Bekasi - Cawang - Dukuh Atas', category: 'transjabodetabek', label: 'Transjabodetabek', stops: ['bekasi', 'jatibening', 'cawang_uki', 'pancoran', 'dukuh_atas'] },
+        { id: 'TJB-BSD', code: 'TJB BSD', name: 'BSD / Tangerang - Bundaran HI', category: 'transjabodetabek', label: 'Transjabodetabek', stops: ['bsd', 'alam_sutera', 'kebon_jeruk', 'semanggi', 'bundaran_hi'] },
+
+        // Kereta Integrasi (2)
+        { id: 'MRT-NS', code: 'MRT Jakarta', name: 'Lebak Bulus - Bundaran HI', category: 'rail', label: 'Kereta MRT', stops: ['lebak_bulus', 'fatmawati', 'blok_m', 'csw_asean', 'senayan', 'dukuh_atas', 'bundaran_hi'] },
+        { id: 'LRT-JBD', code: 'LRT Jabodebek', name: 'Cibubur Harjamukti - Dukuh Atas', category: 'rail', label: 'Kereta LRT', stops: ['cibubur', 'ciracas', 'kp_rambutan', 'tamini', 'lrt_cawang', 'st_cawang', 'pancoran', 'kuningan', 'dukuh_atas'] },
+
+        // Layanan Khusus non-integrasi 3 jam (4)
+        { id: 'RT-1T', code: 'Royaltrans 1T', name: 'Cibubur - Balai Kota (Khusus Rp 35.000)', category: 'special', label: 'Layanan Khusus Royaltrans', specialFare: 35000, specialFreeEligible: false, stops: ['cibubur', 'cawang_uki', 'semanggi', 'bundaran_hi', 'balai_kota'] },
+        { id: 'RT-D31', code: 'Royaltrans D31', name: 'Cinere - Kuningan (Khusus Rp 20.000)', category: 'special', label: 'Layanan Khusus Royaltrans', specialFare: 20000, specialFreeEligible: false, stops: ['cinere', 'fatmawati', 'kemang', 'kuningan'] },
+        { id: 'SH1', code: 'Bus Bandara SH1', name: 'Kalideres - Bandara Soekarno-Hatta (Rp 5.000)', category: 'special', label: 'Bus Bandara Khusus', specialFare: 5000, specialFreeEligible: false, stops: ['kalideres', 'rawa_bokor', 'bandara_soetta'] },
+        { id: 'BW4', code: 'Bus Wisata BW4', name: 'Monas - Bundaran HI - GBK (Gratis Rp 0)', category: 'special', label: 'Bus Wisata Gratis', specialFare: 0, specialFreeEligible: true, stops: ['monas', 'sarinah', 'bundaran_hi', 'senayan'] }
+      ];
+
+      const ROUTE_MAP = Object.fromEntries(ROUTES.map((r) => [r.id, r]));
+      const STOP_LIST = Object.values(STOPS);
+
+      const state = {
+        profile: 'umum',
+        pelajarGratis: true,
+        anakGratis: true,
+        searchMode: 'A',
+        originPoint: STOPS.st_cawang,
+        destPoint: STOPS.pgc_luar,
+        recommendations: [],
+        selectedRecIndex: 0,
+        steps: [
+          {
+            routeId: 'JAK-43B',
+            fromStopId: 'st_cawang',
+            toStopId: 'pgc_luar',
+            customFromLabel: '',
+            customToLabel: '',
+            distanceKm: 2.8,
+            geometry: null
+          }
+        ],
+        tripType: 'roundtrip',
+        departTime: '06:00',
+        returnTime: '12:00',
+        largeMode: false,
+        speaking: false,
+        lastCalculation: null,
+        osrmRequestToken: 0
+      };
+
+      const osrmCache = new Map();
+      const nominatimCache = new Map();
+      let leafletMap = null;
+      let routeLayerGroup = null;
+      let markerLayerGroup = null;
+      let searchDebounceTimers = { origin: null, dest: null };
+
+      function formatRp(amount) {
+        return 'Rp ' + Math.round(amount).toLocaleString('id-ID');
+      }
+
+      function formatKm(km) {
+        return km.toFixed(1).replace('.', ',') + ' km';
+      }
+
+      function haversineKm(lat1, lng1, lat2, lng2) {
+        const R = 6371;
+        const dLat = ((lat2 - lat1) * Math.PI) / 180;
+        const dLng = ((lng2 - lng1) * Math.PI) / 180;
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos((lat1 * Math.PI) / 180) *
+            Math.cos((lat2 * Math.PI) / 180) *
+            Math.sin(dLng / 2) *
+            Math.sin(dLng / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function getRouteTagClass(category) {
+        switch (category) {
+          case 'mikrotrans': return 'route-tag-mikro';
+          case 'brt': return 'route-tag-brt';
+          case 'transjabodetabek': return 'route-tag-tjb';
+          case 'rail': return 'route-tag-rail';
+          default: return 'route-tag-special';
+        }
+      }
+
+      function getRouteLineStyle(category) {
+        switch (category) {
+          case 'mikrotrans': return { color: '#F37021', weight: 6, opacity: 0.95 };
+          case 'brt': return { color: '#005596', weight: 6, opacity: 0.95 };
+          case 'transjabodetabek': return { color: '#15803D', weight: 6, opacity: 0.95 };
+          case 'rail': return { color: '#1E293B', weight: 6, opacity: 0.95, dashArray: '10 6' };
+          default: return { color: '#475569', weight: 5, opacity: 0.9, dashArray: '6 6' };
+        }
+      }
+
+      function parseTimeToMinutes(timeStr) {
+        const parts = (timeStr || '06:00').split(':');
+        const h = parseInt(parts[0], 10) || 0;
+        const m = parseInt(parts[1], 10) || 0;
+        return h * 60 + m;
+      }
+
+      function minutesToTimeStr(totalMinutes) {
+        const wrapped = ((totalMinutes % 1440) + 1440) % 1440;
+        const h = Math.floor(wrapped / 60);
+        const m = wrapped % 60;
+        return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      }
+
+      function formatDurationId(minutes) {
+        const h = Math.floor(minutes / 60);
+        const m = minutes % 60;
+        if (h > 0 && m > 0) return h + ' jam ' + m + ' menit';
+        if (h > 0) return h + ' jam';
+        return m + ' menit';
+      }
+
+      function isPassengerFreeEligible() {
+        if (state.profile === 'lansia') return true;
+        if (state.profile === 'pelajar' && state.pelajarGratis) return true;
+        if (state.profile === 'anak' && state.anakGratis) return true;
+        return false;
+      }
+
+      function getFreeReasonText() {
+        if (state.profile === 'lansia') {
+          return 'Gratis Rp 0 dengan Kartu Layanan Gratis (KLG) Lansia 60+ tahun.';
+        }
+        if (state.profile === 'pelajar' && state.pelajarGratis) {
+          return 'Gratis Rp 0 karena menggunakan Kartu Layanan Gratis, KJMU, atau KJP.';
+        }
+        if (state.profile === 'anak' && state.anakGratis) {
+          return 'Gratis Rp 0 karena anak tinggi di bawah 90 cm atau memiliki KJP.';
+        }
+        return '';
+      }
+
+      // Compute ordered stops along a single route from fromStopId to toStopId
+      function getStepStopSequence(step) {
+        const route = ROUTE_MAP[step.routeId];
+        if (!route) return [];
+        const iFrom = route.stops.indexOf(step.fromStopId);
+        const iTo = route.stops.indexOf(step.toStopId);
+        if (iFrom === -1 || iTo === -1) {
+          return route.stops.map((id) => STOPS[id]).filter(Boolean);
+        }
+        if (iFrom === iTo) {
+          return [STOPS[route.stops[iFrom]]];
+        }
+        const slice = iFrom < iTo
+          ? route.stops.slice(iFrom, iTo + 1)
+          : route.stops.slice(iTo, iFrom + 1).reverse();
+        return slice.map((id) => STOPS[id]).filter(Boolean);
+      }
+
+      function estimateSequenceFallbackKm(stopSeq) {
+        if (!stopSeq || stopSeq.length < 2) return 1.5;
+        let km = 0;
+        for (let i = 0; i < stopSeq.length - 1; i++) {
+          // Multiply straight-line Haversine by 1.28 to approximate urban road length
+          km += haversineKm(stopSeq[i].lat, stopSeq[i].lng, stopSeq[i + 1].lat, stopSeq[i + 1].lng) * 1.28;
+        }
+        return Math.max(0.8, Math.round(km * 10) / 10);
+      }
+
+      // 2027 integrated fare rules for a list of integrated steps within one 3-hour window
+      function calcIntegratedWindowFare(integratedSteps, isFreeEligible) {
+        if (!integratedSteps.length) {
+          return { fare: 0, ruleLabel: 'Tidak ada langkah integrasi.' };
+        }
+        if (isFreeEligible) {
+          return { fare: 0, ruleLabel: getFreeReasonText() };
+        }
+
+        let hasMikro = false;
+        let hasBrt = false;
+        let hasTjb = false;
+        let hasRail = false;
+        let totalKm = 0;
+
+        for (const s of integratedSteps) {
+          const r = ROUTE_MAP[s.routeId];
+          if (!r) continue;
+          if (r.category === 'mikrotrans') hasMikro = true;
+          if (r.category === 'brt') hasBrt = true;
+          if (r.category === 'transjabodetabek') hasTjb = true;
+          if (r.category === 'rail') hasRail = true;
+          totalKm += s.distanceKm || 1;
+        }
+
+        if (hasTjb) {
+          return {
+            fare: 10000,
+            ruleLabel: 'Rute Transjabodetabek (atau gabungannya dengan bus, angkot, MRT/LRT) maksimal Rp 10.000 dalam 3 jam.'
+          };
+        }
+
+        if (hasRail) {
+          const rawFare = 2500 + Math.round(250 * totalKm);
+          const capped = Math.min(10000, rawFare);
+          const detail = 'Tarif integrasi Kereta (MRT/LRT): Rp 2.500 + (Rp 250 x ' + formatKm(totalKm) + ') = ' + formatRp(rawFare) +
+            (rawFare > 10000 ? ', dibatasi maksimal Rp 10.000 dalam 3 jam.' : ' (maksimal Rp 10.000 dalam 3 jam).');
+          return { fare: capped, ruleLabel: detail };
+        }
+
+        if (hasBrt) {
+          if (hasMikro) {
+            return {
+              fare: 5000,
+              ruleLabel: 'Gabungan Angkot JakLingko dan Bus TransJakarta dalam 3 jam maksimal Rp 5.000 (pindah bus cukup tambah Rp 3.000).'
+            };
+          }
+          return {
+            fare: 5000,
+            ruleLabel: 'Bus TransJakarta dalam kota maksimal Rp 5.000 selama masih di bawah 3 jam.'
+          };
+        }
+
+        return {
+          fare: 2000,
+          ruleLabel: 'Hanya Angkot JakLingko (Mikrotrans) Rp 2.000 flat, gratis pindah angkot lain selama di bawah 3 jam.'
+        };
+      }
+
+      function computeFullSimulation() {
+        const freeEligible = isPassengerFreeEligible();
+        const activeSteps = state.steps.filter((s) => ROUTE_MAP[s.routeId]);
+
+        if (!activeSteps.length) {
+          return {
+            empty: true,
+            departFare: 0,
+            returnFare: 0,
+            totalFare: 0,
+            diffMinutes: 0,
+            withinThreeHours: false,
+            hasSpecial: false,
+            specialNotes: [],
+            minBalanceNeeded: 10000,
+            explanation: 'Pilih rute atau trayek perjalanan terlebih dahulu untuk menghitung ongkos.',
+            taps: []
+          };
+        }
+
+        const departStartMin = parseTimeToMinutes(state.departTime);
+        let returnStartMin = parseTimeToMinutes(state.returnTime);
+        let diffMinutes = 0;
+        let nextDayReturn = false;
+
+        if (state.tripType === 'roundtrip') {
+          diffMinutes = returnStartMin - departStartMin;
+          if (diffMinutes < 0) {
+            diffMinutes += 1440;
+            nextDayReturn = true;
+          }
+        }
+
+        const withinThreeHours = state.tripType === 'roundtrip' && diffMinutes <= 180;
+        const taps = [];
+        const specialNotes = [];
+        let hasSpecial = false;
+        let maxSingleSpecialFare = 0;
+
+        // Helper to step through a leg list and record tap deductions
+        function processDirection(stepList, startMinute, directionLabel, windowState) {
+          let currentMin = startMinute;
+          let directionCost = 0;
+
+          stepList.forEach((step, idx) => {
+            const route = ROUTE_MAP[step.routeId];
+            const fromName = step.customFromLabel || (STOPS[step.fromStopId] ? STOPS[step.fromStopId].name : 'Titik Naik');
+            const toName = step.customToLabel || (STOPS[step.toStopId] ? STOPS[step.toStopId].name : 'Titik Turun');
+            const travelMin = Math.max(8, Math.min(75, Math.round((step.distanceKm || 3) * 3.2 + 6)));
+
+            if (route.category === 'special') {
+              hasSpecial = true;
+              const isFreeBus = route.specialFare === 0;
+              const stepFare = isFreeBus ? 0 : route.specialFare;
+              if (stepFare > maxSingleSpecialFare) maxSingleSpecialFare = stepFare;
+              directionCost += stepFare;
+
+              const specialMsg = route.code + ' (' + route.label + ') tidak digabung dengan tarif integrasi 3 jam.';
+              if (!specialNotes.includes(specialMsg)) specialNotes.push(specialMsg);
+
+              taps.push({
+                time: minutesToTimeStr(currentMin),
+                action: 'Tap-In ' + directionLabel,
+                title: 'Naik ' + route.code + ' di ' + fromName,
+                amount: stepFare,
+                kind: 'in',
+                accent: isFreeBus ? 'free' : 'blue',
+                note: isFreeBus
+                  ? 'Bus Wisata Jakarta gratis Rp 0, tetap tempel kartu saat naik.'
+                  : 'Layanan khusus ' + route.label + ', terpotong tarif tersendiri ' + formatRp(stepFare) + '.'
+              });
+
+              currentMin += travelMin;
+
+              taps.push({
+                time: minutesToTimeStr(currentMin),
+                action: 'Tap-Out ' + directionLabel,
+                title: 'Turun ' + route.code + ' di ' + toName,
+                amount: 0,
+                kind: 'out',
+                accent: 'out',
+                note: 'Tempel keluar Rp 0 agar kartu siap dipakai lagi.'
+              });
+            } else {
+              windowState.steps.push(step);
+              const evalResult = calcIntegratedWindowFare(windowState.steps, freeEligible);
+              const delta = Math.max(0, evalResult.fare - windowState.paidSoFar);
+              windowState.paidSoFar += delta;
+              directionCost += delta;
+
+              let tapInAmount = delta;
+              let tapOutAmount = 0;
+              let tapInNote = '';
+              let tapOutNote = 'Tempel keluar Rp 0 agar kartu tidak terblokir.';
+
+              if (freeEligible) {
+                tapInAmount = 0;
+                tapInNote = getFreeReasonText();
+              } else if (route.category === 'rail') {
+                // Distance-based rail settles base on Tap-In and remainder on Tap-Out
+                if (delta > 0) {
+                  const basePart = Math.min(delta, 2500);
+                  tapInAmount = basePart;
+                  tapOutAmount = delta - basePart;
+                  tapInNote = 'Masuk gerbang ' + route.code + ' (potongan awal ' + formatRp(tapInAmount) + ').';
+                  tapOutNote = tapOutAmount > 0
+                    ? 'Keluar gerbang ' + route.code + ', terpotong sisa jarak ' + formatRp(tapOutAmount) + ' (' + formatKm(step.distanceKm) + ').'
+                    : 'Keluar gerbang ' + route.code + ', sudah masuk batas maksimal tarif 3 jam.';
+                } else {
+                  tapInNote = 'Lanjutan perjalanan di bawah 3 jam, sudah mencapai batas tarif maksimal.';
+                }
+              } else if (delta === 0) {
+                if (directionLabel === 'Pulang' && withinThreeHours) {
+                  tapInNote = 'Hemat! Masih di bawah 3 jam sejak ' + state.departTime + ', terhitung lanjutan (Rp 0).';
+                } else {
+                  tapInNote = 'Gratis pindah kendaraan karena masih di bawah batas 3 jam.';
+                }
+              } else if (windowState.paidSoFar > delta) {
+                tapInNote = 'Sambung ' + route.label + ' di bawah 3 jam, cukup tambah selisih ' + formatRp(delta) + ' (total jendela ini ' + formatRp(windowState.paidSoFar) + ').';
+              } else if (directionLabel === 'Pulang' && !withinThreeHours) {
+                tapInNote = 'Sudah lewat batas 3 jam sejak ' + state.departTime + ', dihitung sebagai perjalanan baru.';
+              } else {
+                tapInNote = 'Awal jendela tarif 3 jam untuk ' + route.label + '.';
+              }
+
+              taps.push({
+                time: minutesToTimeStr(currentMin),
+                action: 'Tap-In ' + directionLabel,
+                title: 'Naik ' + route.code + ' di ' + fromName,
+                amount: tapInAmount,
+                kind: 'in',
+                accent: freeEligible || tapInAmount === 0 ? 'free' : (route.category === 'mikrotrans' ? 'orange' : 'blue'),
+                note: tapInNote
+              });
+
+              currentMin += travelMin;
+
+              taps.push({
+                time: minutesToTimeStr(currentMin),
+                action: 'Tap-Out ' + directionLabel,
+                title: 'Turun ' + route.code + ' di ' + toName,
+                amount: tapOutAmount,
+                kind: 'out',
+                accent: tapOutAmount > 0 ? 'blue' : 'out',
+                note: tapOutNote
+              });
+            }
+
+            if (idx < stepList.length - 1) {
+              currentMin += 8;
+            }
+          });
+
+          return directionCost;
+        }
+
+        const departWindow = { steps: [], paidSoFar: 0 };
+        const departFare = processDirection(activeSteps, departStartMin, 'Berangkat', departWindow);
+
+        let returnFare = 0;
+        if (state.tripType === 'roundtrip') {
+          const reversedSteps = activeSteps
+            .slice()
+            .reverse()
+            .map((s) => ({
+              ...s,
+              fromStopId: s.toStopId,
+              toStopId: s.fromStopId,
+              customFromLabel: s.customToLabel,
+              customToLabel: s.customFromLabel
+            }));
+
+          const returnWindow = withinThreeHours ? departWindow : { steps: [], paidSoFar: 0 };
+          returnFare = processDirection(reversedSteps, returnStartMin, 'Pulang', returnWindow);
+        }
+
+        const totalFare = departFare + returnFare;
+        const integratedOnlyDepart = activeSteps.filter((s) => ROUTE_MAP[s.routeId].category !== 'special');
+        const baseRuleSummary = calcIntegratedWindowFare(
+          withinThreeHours ? integratedOnlyDepart.concat(integratedOnlyDepart) : integratedOnlyDepart,
+          freeEligible
+        ).ruleLabel;
+
+        let explanation = '';
+        if (integratedOnlyDepart.length) {
+          explanation = baseRuleSummary;
+        } else {
+          explanation = 'Perjalanan ini menggunakan layanan khusus yang tarifnya dihitung terpisah dari integrasi 3 jam.';
+        }
+
+        if (hasSpecial && integratedOnlyDepart.length) {
+          explanation += ' Layanan khusus dihitung terpisah dan tidak digabung dalam batas 3 jam.';
+        }
+
+        if (state.tripType === 'roundtrip') {
+          if (withinThreeHours) {
+            explanation += ' Karena selisih waktu berangkat dan pulang ' + formatDurationId(diffMinutes) + ' (masih di bawah 3 jam), perjalanan pulang terhitung lanjutan.';
+          } else {
+            explanation += ' Karena selisih waktu berangkat dan pulang ' + formatDurationId(diffMinutes) + (nextDayReturn ? ' (lintas hari)' : '') + ' sudah lewat 3 jam, perjalanan pulang dihitung sebagai perjalanan baru.';
+          }
+        }
+
+        const minBalanceNeeded = Math.max(10000, maxSingleSpecialFare);
+
+        return {
+          empty: false,
+          departFare,
+          returnFare,
+          totalFare,
+          diffMinutes,
+          nextDayReturn,
+          withinThreeHours,
+          hasSpecial,
+          specialNotes,
+          minBalanceNeeded,
+          freeEligible,
+          explanation,
+          taps
+        };
+      }
+
+      // Local + graph route finder (supports direct, 1-transfer, and 2-transfer trips)
+      function findNearestStop(lat, lng) {
+        let best = STOP_LIST[0];
+        let bestDist = Infinity;
+        for (const s of STOP_LIST) {
+          const d = haversineKm(lat, lng, s.lat, s.lng);
+          if (d < bestDist) {
+            bestDist = d;
+            best = s;
+          }
+        }
+        return { stop: best, distKm: bestDist };
+      }
+
+      function findRouteRecommendations(fromStop, toStop) {
+        if (!fromStop || !toStop || fromStop.id === toStop.id) return [];
+
+        const candidates = [];
+        const integratedRoutes = ROUTES.filter((r) => r.category !== 'special');
+
+        // Direct routes (including special services if directly matching, e.g. Bandara)
+        for (const r of ROUTES) {
+          if (r.stops.includes(fromStop.id) && r.stops.includes(toStop.id)) {
+            const step = {
+              routeId: r.id,
+              fromStopId: fromStop.id,
+              toStopId: toStop.id,
+              customFromLabel: '',
+              customToLabel: '',
+              distanceKm: 0
+            };
+            step.distanceKm = estimateSequenceFallbackKm(getStepStopSequence(step));
+            candidates.push({
+              transfers: 0,
+              steps: [step],
+              totalKm: step.distanceKm
+            });
+          }
+        }
+
+        // 1-transfer routes
+        const routesFrom = integratedRoutes.filter((r) => r.stops.includes(fromStop.id));
+        const routesTo = integratedRoutes.filter((r) => r.stops.includes(toStop.id));
+
+        for (const r1 of routesFrom) {
+          for (const r2 of routesTo) {
+            if (r1.id === r2.id) continue;
+            const shared = r1.stops.filter((sid) => r2.stops.includes(sid) && sid !== fromStop.id && sid !== toStop.id);
+            if (!shared.length) continue;
+
+            // Pick the transfer hub that minimizes total distance
+            let bestHub = shared[0];
+            let bestDist = Infinity;
+            for (const hubId of shared) {
+              const s1 = { routeId: r1.id, fromStopId: fromStop.id, toStopId: hubId };
+              const s2 = { routeId: r2.id, fromStopId: hubId, toStopId: toStop.id };
+              const d = estimateSequenceFallbackKm(getStepStopSequence(s1)) + estimateSequenceFallbackKm(getStepStopSequence(s2));
+              if (d < bestDist) {
+                bestDist = d;
+                bestHub = hubId;
+              }
+            }
+
+            const step1 = {
+              routeId: r1.id,
+              fromStopId: fromStop.id,
+              toStopId: bestHub,
+              customFromLabel: '',
+              customToLabel: '',
+              distanceKm: estimateSequenceFallbackKm(getStepStopSequence({ routeId: r1.id, fromStopId: fromStop.id, toStopId: bestHub }))
+            };
+            const step2 = {
+              routeId: r2.id,
+              fromStopId: bestHub,
+              toStopId: toStop.id,
+              customFromLabel: '',
+              customToLabel: '',
+              distanceKm: estimateSequenceFallbackKm(getStepStopSequence({ routeId: r2.id, fromStopId: bestHub, toStopId: toStop.id }))
+            };
+
+            candidates.push({
+              transfers: 1,
+              steps: [step1, step2],
+              totalKm: Math.round((step1.distanceKm + step2.distanceKm) * 10) / 10
+            });
+          }
+        }
+
+        // 2-transfer routes if fewer than 2 options found so far
+        if (candidates.length < 2) {
+          outer: for (const r1 of routesFrom) {
+            for (const rMid of integratedRoutes) {
+              if (rMid.id === r1.id) continue;
+              const hub1List = r1.stops.filter((sid) => rMid.stops.includes(sid) && sid !== fromStop.id);
+              if (!hub1List.length) continue;
+
+              for (const r3 of routesTo) {
+                if (r3.id === rMid.id || r3.id === r1.id) continue;
+                const hub2List = rMid.stops.filter((sid) => r3.stops.includes(sid) && sid !== toStop.id);
+                if (!hub2List.length) continue;
+
+                const h1 = hub1List[0];
+                const h2 = hub2List.find((id) => id !== h1);
+                if (!h2) continue;
+
+                const st1 = { routeId: r1.id, fromStopId: fromStop.id, toStopId: h1, customFromLabel: '', customToLabel: '', distanceKm: 0 };
+                const st2 = { routeId: rMid.id, fromStopId: h1, toStopId: h2, customFromLabel: '', customToLabel: '', distanceKm: 0 };
+                const st3 = { routeId: r3.id, fromStopId: h2, toStopId: toStop.id, customFromLabel: '', customToLabel: '', distanceKm: 0 };
+                st1.distanceKm = estimateSequenceFallbackKm(getStepStopSequence(st1));
+                st2.distanceKm = estimateSequenceFallbackKm(getStepStopSequence(st2));
+                st3.distanceKm = estimateSequenceFallbackKm(getStepStopSequence(st3));
+
+                candidates.push({
+                  transfers: 2,
+                  steps: [st1, st2, st3],
+                  totalKm: Math.round((st1.distanceKm + st2.distanceKm + st3.distanceKm) * 10) / 10
+                });
+
+                if (candidates.length >= 6) break outer;
+              }
+            }
+          }
+        }
+
+        // Deduplicate by route sequence and sort by fewest transfers then shortest distance
+        const seen = new Set();
+        const unique = [];
+        candidates.sort((a, b) => a.transfers - b.transfers || a.totalKm - b.totalKm);
+        for (const c of candidates) {
+          const sig = c.steps.map((s) => s.routeId).join('>');
+          if (seen.has(sig)) continue;
+          seen.add(sig);
+          unique.push(c);
+          if (unique.length >= 4) break;
+        }
+        return unique;
+      }
+
+      // OSRM real road geometry fetcher with local cache and safe offline fallback
+      async function fetchOsrmSegment(stopSeq, category) {
+        const fallbackCoords = stopSeq.map((s) => [s.lat, s.lng]);
+        const fallbackKm = estimateSequenceFallbackKm(stopSeq);
+
+        if (stopSeq.length < 2) {
+          return { coords: fallbackCoords, km: fallbackKm, source: 'fallback' };
+        }
+
+        // Rail tracks follow station alignments; still query OSRM only for road vehicles
+        if (category === 'rail') {
+          return { coords: fallbackCoords, km: fallbackKm, source: 'rail' };
+        }
+
+        const coordKey = stopSeq.map((s) => s.lng.toFixed(5) + ',' + s.lat.toFixed(5)).join(';');
+        if (osrmCache.has(coordKey)) {
+          return osrmCache.get(coordKey);
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        const url = 'https://router.project-osrm.org/route/v1/driving/' + coordKey + '?overview=full&geometries=geojson';
+
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timeoutId);
+          if (!res.ok) throw new Error('OSRM status ' + res.status);
+          const data = await res.json();
+          if (data.code === 'Ok' && data.routes && data.routes.length) {
+            const r = data.routes[0];
+            const coords = r.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+            const km = Math.max(0.5, Math.round((r.distance / 1000) * 10) / 10);
+            const result = { coords, km, source: 'osrm' };
+            osrmCache.set(coordKey, result);
+            return result;
+          }
+          throw new Error('OSRM empty route');
+        } catch (_err) {
+          clearTimeout(timeoutId);
+          return { coords: fallbackCoords, km: fallbackKm, source: 'fallback' };
+        }
+      }
+
+      function initMap() {
+        if (typeof L === 'undefined') {
+          const badge = document.getElementById('osrm-status-badge');
+          if (badge) badge.textContent = 'Peta sedang dimuat...';
+          return false;
+        }
+        if (leafletMap) return true;
+
+        leafletMap = L.map('sijak-map', {
+          center: [-6.238, 106.845],
+          zoom: 12,
+          scrollWheelZoom: false
+        });
+
+        // OpenStreetMap street tiles (keyless, clean Voyager-like styling via subtle filter)
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19
+        }).addTo(leafletMap);
+
+        routeLayerGroup = L.layerGroup().addTo(leafletMap);
+        markerLayerGroup = L.layerGroup().addTo(leafletMap);
+        return true;
+      }
+
+      function createPinIcon(label, typeClass) {
+        return L.divIcon({
+          className: 'sijak-pin-wrapper',
+          html: '<div class="sijak-pin ' + typeClass + '">' + label + '</div>',
+          iconSize: [0, 0],
+          iconAnchor: [0, 6]
+        });
+      }
+
+      async function updateMapAndDistances() {
+        const token = ++state.osrmRequestToken;
+        const badge = document.getElementById('osrm-status-badge');
+        const distEl = document.getElementById('map-distance-value');
+
+        if (!state.steps.length) {
+          if (routeLayerGroup) routeLayerGroup.clearLayers();
+          if (markerLayerGroup) markerLayerGroup.clearLayers();
+          badge.textContent = 'Belum ada rute dipilih';
+          distEl.textContent = '0,0 km';
+          renderActiveStepsSummary();
+          renderResults();
+          return;
+        }
+
+        badge.textContent = 'Memuat jalur jalan raya (OSRM)...';
+
+        let usedOsrm = false;
+        let usedFallback = false;
+        let usedRail = false;
+        let totalKm = 0;
+        const drawnResults = [];
+
+        for (const step of state.steps) {
+          const route = ROUTE_MAP[step.routeId];
+          if (!route) continue;
+          const seq = getStepStopSequence(step);
+          const seg = await fetchOsrmSegment(seq, route.category);
+          if (token !== state.osrmRequestToken) return;
+
+          step.distanceKm = seg.km;
+          step.geometry = seg.coords;
+          totalKm += seg.km;
+          if (seg.source === 'osrm') usedOsrm = true;
+          if (seg.source === 'fallback') usedFallback = true;
+          if (seg.source === 'rail') usedRail = true;
+          drawnResults.push({ step, route, seq, coords: seg.coords });
+        }
+
+        if (token !== state.osrmRequestToken) return;
+
+        distEl.textContent = formatKm(totalKm);
+        if (usedOsrm && !usedFallback) {
+          badge.textContent = usedRail ? 'Jalur jalan OSRM + rel kereta' : 'Jalur jalan raya asli (OSRM)';
+        } else if (usedRail && !usedFallback && !usedOsrm) {
+          badge.textContent = 'Jalur rel kereta integrasi';
+        } else {
+          badge.textContent = 'Mode peta cadangan (offline)';
+        }
+
+        if (initMap()) {
+          routeLayerGroup.clearLayers();
+          markerLayerGroup.clearLayers();
+          const allLatLngs = [];
+
+          drawnResults.forEach(({ step, route, seq, coords }, idx) => {
+            if (!coords.length) return;
+            const style = getRouteLineStyle(route.category);
+            L.polyline(coords, style).addTo(routeLayerGroup);
+            coords.forEach((pt) => allLatLngs.push(pt));
+
+            const startStop = seq[0];
+            const endStop = seq[seq.length - 1];
+            const fromLabel = step.customFromLabel || (startStop ? startStop.name : 'Titik Naik');
+            const toLabel = step.customToLabel || (endStop ? endStop.name : 'Titik Turun');
+
+            if (idx === 0 && startStop) {
+              L.marker([startStop.lat, startStop.lng], {
+                icon: createPinIcon('Naik', 'sijak-pin-start')
+              })
+                .bindPopup('<strong>Titik Naik:</strong> ' + escapeHtml(fromLabel) + '<br>Kendaraan: ' + escapeHtml(route.code) + '<br>Tempel Kartu Tap saat naik.')
+                .addTo(markerLayerGroup);
+            }
+
+            if (idx > 0 && startStop) {
+              L.marker([startStop.lat, startStop.lng], {
+                icon: createPinIcon('Pindah ' + idx, 'sijak-pin-transfer')
+              })
+                .bindPopup('<strong>Titik Pindah (Transit):</strong> ' + escapeHtml(fromLabel) + '<br>Sambung naik ' + escapeHtml(route.code) + '.')
+                .addTo(markerLayerGroup);
+            }
+
+            if (idx === drawnResults.length - 1 && endStop) {
+              L.marker([endStop.lat, endStop.lng], {
+                icon: createPinIcon('Turun', 'sijak-pin-end')
+              })
+                .bindPopup('<strong>Titik Turun:</strong> ' + escapeHtml(toLabel) + '<br>Jangan lupa tempel Kartu Tap saat turun (Tap-Out).')
+                .addTo(markerLayerGroup);
+            }
+          });
+
+          if (allLatLngs.length >= 2) {
+            leafletMap.fitBounds(L.latLngBounds(allLatLngs), { padding: [36, 36] });
+          } else if (allLatLngs.length === 1) {
+            leafletMap.setView(allLatLngs[0], 14);
+          }
+        }
+
+        renderActiveStepsSummary();
+        renderResults();
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Rendering functions
+      function renderProfileUI() {
+        document.querySelectorAll('.profile-card').forEach((card) => {
+          const isSelected = card.dataset.profile === state.profile;
+          card.setAttribute('aria-pressed', String(isSelected));
+          const badge = card.querySelector('.profile-check-label');
+          if (badge) badge.classList.toggle('hidden', !isSelected);
+        });
+
+        document.getElementById('sub-pelajar').classList.toggle('hidden', state.profile !== 'pelajar');
+        document.getElementById('sub-lansia').classList.toggle('hidden', state.profile !== 'lansia');
+        document.getElementById('sub-anak').classList.toggle('hidden', state.profile !== 'anak');
+
+        updateTogglePair('pelajar-ya', 'pelajar-tidak', state.pelajarGratis);
+        updateTogglePair('anak-ya', 'anak-tidak', state.anakGratis);
+      }
+
+      function updateTogglePair(yesId, noId, isYes) {
+        const yesBtn = document.getElementById(yesId);
+        const noBtn = document.getElementById(noId);
+        yesBtn.setAttribute('aria-pressed', String(isYes));
+        noBtn.setAttribute('aria-pressed', String(!isYes));
+        yesBtn.className = 'btn-base ' + (isYes ? 'btn-active-pill' : 'btn-outline');
+        noBtn.className = 'btn-base ' + (!isYes ? 'btn-active-pill' : 'btn-outline');
+      }
+
+      function renderSearchModeUI() {
+        const isA = state.searchMode === 'A';
+        const tabA = document.getElementById('tab-mode-a');
+        const tabB = document.getElementById('tab-mode-b');
+        tabA.setAttribute('aria-selected', String(isA));
+        tabB.setAttribute('aria-selected', String(!isA));
+
+        tabA.className = 'btn-base !min-h-[44px] !py-1.5 !px-3.5 !rounded-lg text-sm border-0 ' + (isA ? 'bg-[#005596] text-white' : 'bg-transparent text-[#005596]');
+        tabB.className = 'btn-base !min-h-[44px] !py-1.5 !px-3.5 !rounded-lg text-sm border-0 ' + (!isA ? 'bg-[#005596] text-white' : 'bg-transparent text-[#005596]');
+
+        document.getElementById('panel-mode-a').classList.toggle('hidden', !isA);
+        document.getElementById('panel-mode-b').classList.toggle('hidden', isA);
+
+        if (!isA) renderManualSteps();
+      }
+
+      function renderRecommendations() {
+        const listEl = document.getElementById('route-recommendations');
+        const countEl = document.getElementById('route-options-count');
+        listEl.innerHTML = '';
+
+        if (!state.recommendations.length) {
+          countEl.textContent = '0 pilihan';
+          listEl.innerHTML =
+            '<div class="rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F6F8FA] p-4 text-sm text-[#334155]">' +
+            '<p class="font-bold text-[#0F172A]">Belum ada rute langsung atau transit untuk pasangan lokasi ini.</p>' +
+            '<p class="mt-1">Coba pilih titik awal atau tujuan terdekat, atau pindah ke tab <strong>Pilih Trayek Manual</strong> untuk menyusun kendaraan sendiri.</p>' +
+            '</div>';
+          return;
+        }
+
+        countEl.textContent = state.recommendations.length + ' pilihan ditemukan';
+        const freeEligible = isPassengerFreeEligible();
+
+        state.recommendations.forEach((rec, index) => {
+          const isSelected = index === state.selectedRecIndex;
+          const integratedSteps = rec.steps.filter((s) => ROUTE_MAP[s.routeId].category !== 'special');
+          const specialTotal = rec.steps
+            .filter((s) => ROUTE_MAP[s.routeId].category === 'special')
+            .reduce((sum, s) => sum + (ROUTE_MAP[s.routeId].specialFare || 0), 0);
+          const estFare = calcIntegratedWindowFare(integratedSteps, freeEligible).fare + specialTotal;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'w-full text-left rounded-xl p-3.5 transition border-2 ' +
+            (isSelected ? 'border-[#005596] bg-[#EEF5FB]' : 'border-[#CBD5E1] bg-white hover:border-[#005596]');
+          btn.setAttribute('aria-pressed', String(isSelected));
+
+          const badgesHtml = rec.steps
+            .map((s) => {
+              const r = ROUTE_MAP[s.routeId];
+              return '<span class="route-tag ' + getRouteTagClass(r.category) + '">' + escapeHtml(r.code) + '</span>';
+            })
+            .join('<span class="text-xs font-bold text-[#475569]">lalu</span>');
+
+          const transferText =
+            rec.transfers === 0
+              ? 'Langsung tanpa pindah kendaraan'
+              : 'Pindah kendaraan ' + rec.transfers + ' kali (' +
+                rec.steps
+                  .slice(0, -1)
+                  .map((s) => STOPS[s.toStopId].name)
+                  .join(', ') +
+                ')';
+
+          btn.innerHTML =
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '  <div class="flex flex-wrap items-center gap-1.5">' + badgesHtml + '</div>' +
+            '  <span class="text-sm font-extrabold text-[#005596] tabular-nums">' + formatRp(estFare) + '</span>' +
+            '</div>' +
+            '<p class="mt-2 text-xs sm:text-sm font-semibold text-[#334155]">' + escapeHtml(transferText) + '</p>' +
+            '<p class="mt-0.5 text-xs text-[#475569] tabular-nums">Perkiraan jarak: ' + formatKm(rec.totalKm) + (isSelected ? ' (sedang ditampilkan di peta)' : '') + '</p>';
+
+          btn.addEventListener('click', () => {
+            state.selectedRecIndex = index;
+            state.steps = rec.steps.map((s) => ({ ...s }));
+            renderRecommendations();
+            updateMapAndDistances();
+          });
+
+          listEl.appendChild(btn);
+        });
+      }
+
+      function renderManualSteps() {
+        const container = document.getElementById('manual-steps-list');
+        const addBtn = document.getElementById('btn-add-transit');
+        const limitNote = document.getElementById('manual-limit-note');
+        container.innerHTML = '';
+
+        const groups = [
+          { key: 'mikrotrans', label: 'Angkot JakLingko (Mikrotrans - Rp 2.000)' },
+          { key: 'brt', label: 'Bus TransJakarta BRT (Maks Rp 5.000)' },
+          { key: 'transjabodetabek', label: 'Transjabodetabek Luar Jakarta (Maks Rp 10.000)' },
+          { key: 'rail', label: 'Kereta Integrasi MRT & LRT' },
+          { key: 'special', label: 'Layanan Khusus (Tidak Digabung 3 Jam)' }
+        ];
+
+        state.steps.forEach((step, idx) => {
+          const route = ROUTE_MAP[step.routeId] || ROUTES[0];
+          const card = document.createElement('div');
+          card.className = 'rounded-xl border-2 border-[#CBD5E1] bg-white p-4 space-y-3';
+
+          const routeSelectId = 'manual-route-' + idx;
+          const fromSelectId = 'manual-from-' + idx;
+          const toSelectId = 'manual-to-' + idx;
+          const customToId = 'manual-custom-to-' + idx;
+
+          const optgroupsHtml = groups
+            .map((g) => {
+              const items = ROUTES.filter((r) => r.category === g.key)
+                .map(
+                  (r) =>
+                    '<option value="' +
+                    r.id +
+                    '"' +
+                    (r.id === step.routeId ? ' selected' : '') +
+                    '>' +
+                    escapeHtml(r.code + ': ' + r.name) +
+                    '</option>'
+                )
+                .join('');
+              return '<optgroup label="' + escapeHtml(g.label) + '">' + items + '</optgroup>';
+            })
+            .join('');
+
+          const stopsOptionsFrom = route.stops
+            .map((sid) => {
+              const st = STOPS[sid];
+              return '<option value="' + sid + '"' + (sid === step.fromStopId ? ' selected' : '') + '>' + escapeHtml(st.name) + '</option>';
+            })
+            .join('');
+
+          const stopsOptionsTo = route.stops
+            .map((sid) => {
+              const st = STOPS[sid];
+              return '<option value="' + sid + '"' + (sid === step.toStopId ? ' selected' : '') + '>' + escapeHtml(st.name) + '</option>';
+            })
+            .join('');
+
+          card.innerHTML =
+            '<div class="flex items-center justify-between gap-2">' +
+            '  <div class="flex items-center gap-2">' +
+            '    <span class="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#005596] text-white text-sm font-extrabold">' + (idx + 1) + '</span>' +
+            '    <span class="text-sm font-extrabold text-[#0F172A]">Langkah Perjalanan ' + (idx + 1) + '</span>' +
+            '    <span class="route-tag ' + getRouteTagClass(route.category) + '">' + escapeHtml(route.code) + '</span>' +
+            '  </div>' +
+            (state.steps.length > 1
+              ? '<button type="button" class="btn-base !min-h-[44px] !py-1 !px-2.5 btn-outline text-xs text-[#991B1B] border-[#B91C1C] remove-step-btn" data-idx="' + idx + '" aria-label="Hapus langkah ' + (idx + 1) + '">Hapus</button>'
+              : '') +
+            '</div>' +
+            '<div>' +
+            '  <label for="' + routeSelectId + '" class="block text-xs font-bold text-[#334155] mb-1">Pilih Kendaraan / Trayek</label>' +
+            '  <select id="' + routeSelectId + '" class="control-input text-sm">' + optgroupsHtml + '</select>' +
+            '</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+            '  <div>' +
+            '    <label for="' + fromSelectId + '" class="block text-xs font-bold text-[#334155] mb-1">Titik Naik</label>' +
+            '    <select id="' + fromSelectId + '" class="control-input text-sm">' + stopsOptionsFrom + '</select>' +
+            '  </div>' +
+            '  <div>' +
+            '    <label for="' + toSelectId + '" class="block text-xs font-bold text-[#334155] mb-1">Titik Turun</label>' +
+            '    <select id="' + toSelectId + '" class="control-input text-sm">' + stopsOptionsTo + '</select>' +
+            '  </div>' +
+            '</div>' +
+            '<div>' +
+            '  <label for="' + customToId + '" class="block text-xs font-bold text-[#334155] mb-1">Nama patokan titik turun (opsional, misal: PGC Luar)</label>' +
+            '  <input id="' + customToId + '" type="text" class="control-input text-sm" placeholder="Biarkan kosong jika sesuai daftar di atas" value="' + escapeHtml(step.customToLabel || '') + '">' +
+            '</div>';
+
+          container.appendChild(card);
+
+          card.querySelector('#' + routeSelectId).addEventListener('change', (e) => {
+            const newRoute = ROUTE_MAP[e.target.value];
+            step.routeId = newRoute.id;
+            // Try chaining from previous step destination if present on new route
+            const prevStep = idx > 0 ? state.steps[idx - 1] : null;
+            if (prevStep && newRoute.stops.includes(prevStep.toStopId)) {
+              step.fromStopId = prevStep.toStopId;
+              step.toStopId = newRoute.stops[newRoute.stops.length - 1] === step.fromStopId
+                ? newRoute.stops[0]
+                : newRoute.stops[newRoute.stops.length - 1];
+            } else {
+              step.fromStopId = newRoute.stops[0];
+              step.toStopId = newRoute.stops[newRoute.stops.length - 1];
+            }
+            step.customFromLabel = '';
+            step.customToLabel = '';
+            renderManualSteps();
+            updateMapAndDistances();
+          });
+
+          card.querySelector('#' + fromSelectId).addEventListener('change', (e) => {
+            step.fromStopId = e.target.value;
+            if (step.fromStopId === step.toStopId) {
+              const alt = route.stops.find((sid) => sid !== step.fromStopId);
+              if (alt) step.toStopId = alt;
+            }
+            renderManualSteps();
+            updateMapAndDistances();
+          });
+
+          card.querySelector('#' + toSelectId).addEventListener('change', (e) => {
+            step.toStopId = e.target.value;
+            if (step.fromStopId === step.toStopId) {
+              const alt = route.stops.find((sid) => sid !== step.toStopId);
+              if (alt) step.fromStopId = alt;
+            }
+            renderManualSteps();
+            updateMapAndDistances();
+          });
+
+          card.querySelector('#' + customToId).addEventListener('input', (e) => {
+            const val = e.target.value.trim();
+            step.customToLabel = val;
+            // Auto-match stop on this route if typed label matches a known alias
+            const lower = val.toLowerCase();
+            if (lower.length >= 3) {
+              const matchedStopId = route.stops.find((sid) => {
+                const st = STOPS[sid];
+                return st.name.toLowerCase().includes(lower) || st.aliases.some((a) => lower.includes(a));
+              });
+              if (matchedStopId && matchedStopId !== step.fromStopId && matchedStopId !== step.toStopId) {
+                step.toStopId = matchedStopId;
+                card.querySelector('#' + toSelectId).value = matchedStopId;
+                updateMapAndDistances();
+                return;
+              }
+            }
+            renderActiveStepsSummary();
+            renderResults();
+          });
+
+          const removeBtn = card.querySelector('.remove-step-btn');
+          if (removeBtn) {
+            removeBtn.addEventListener('click', () => {
+              state.steps.splice(idx, 1);
+              renderManualSteps();
+              updateMapAndDistances();
+            });
+          }
+        });
+
+        const atLimit = state.steps.length >= 3;
+        addBtn.disabled = atLimit;
+        limitNote.classList.toggle('hidden', !atLimit);
+      }
+
+      function renderActiveStepsSummary() {
+        const box = document.getElementById('active-steps-visual');
+        if (!state.steps.length) {
+          box.innerHTML = '<p class="text-[#475569]">Belum ada langkah perjalanan dipilih.</p>';
+          return;
+        }
+        box.innerHTML = state.steps
+          .map((step, idx) => {
+            const r = ROUTE_MAP[step.routeId];
+            const fromName = step.customFromLabel || (STOPS[step.fromStopId] ? STOPS[step.fromStopId].name : '');
+            const toName = step.customToLabel || (STOPS[step.toStopId] ? STOPS[step.toStopId].name : '');
+            return (
+              '<div class="flex flex-wrap items-center gap-2 py-1.5 border-b border-[#E2E8F0] last:border-b-0">' +
+              '  <span class="text-xs font-extrabold text-[#475569]">Langkah ' + (idx + 1) + ':</span>' +
+              '  <span class="route-tag ' + getRouteTagClass(r.category) + '">' + escapeHtml(r.code) + '</span>' +
+              '  <span class="font-semibold text-[#0F172A]">' + escapeHtml(fromName) + ' ke ' + escapeHtml(toName) + '</span>' +
+              '  <span class="text-xs font-bold text-[#475569] tabular-nums">(' + formatKm(step.distanceKm || 0) + ')</span>' +
+              '</div>'
+            );
+          })
+          .join('');
+      }
+
+      function renderTimeUI(calc) {
+        const isPP = state.tripType === 'roundtrip';
+        updateTogglePair('trip-roundtrip', 'trip-oneway', isPP);
+        document.getElementById('return-time-wrapper').classList.toggle('hidden', !isPP);
+
+        const notice = document.getElementById('time-window-notice');
+        if (!isPP) {
+          notice.className = 'rounded-xl p-4 border-2 border-[#CBD5E1] bg-[#F6F8FA] text-[#0F172A] text-sm sm:text-base font-semibold';
+          notice.innerHTML =
+            'Mode <strong>Sekali Jalan</strong> aktif. Tarif dihitung untuk satu kali perjalanan berangkat pada pukul <strong class="tabular-nums">' +
+            escapeHtml(state.departTime) +
+            '</strong>.';
+          return;
+        }
+
+        if (calc.withinThreeHours) {
+          notice.className = 'rounded-xl p-4 border-2 border-[#16A34A] bg-[#DCFCE7] text-[#14532D] text-sm sm:text-base font-bold';
+          notice.innerHTML =
+            'Hemat! Selisih waktu ' +
+            escapeHtml(formatDurationId(calc.diffMinutes)) +
+            ' (masih di bawah 3 jam). Perjalanan pulang terhitung lanjutan (Rp 0 atau cukup bayar selisihnya).';
+        } else {
+          notice.className = 'rounded-xl p-4 border-2 border-[#005596] bg-[#EEF5FB] text-[#0F172A] text-sm sm:text-base font-semibold';
+          notice.innerHTML =
+            'Selisih waktu antara berangkat (' +
+            escapeHtml(state.departTime) +
+            ') dan pulang (' +
+            escapeHtml(state.returnTime) +
+            ') adalah <strong>' +
+            escapeHtml(formatDurationId(calc.diffMinutes)) +
+            '</strong>. Karena sudah lewat batas 3 jam, perjalanan pulang dihitung sebagai perjalanan baru (tarif terpisah).';
+        }
+      }
+
+      function renderResults() {
+        const calc = computeFullSimulation();
+        state.lastCalculation = calc;
+        renderTimeUI(calc);
+
+        document.getElementById('fare-depart').textContent = formatRp(calc.departFare);
+        document.getElementById('fare-depart-note').textContent =
+          calc.departFare === 0 && calc.freeEligible
+            ? 'Gratis Rp 0 sesuai profil penumpang'
+            : 'Berangkat pukul ' + state.departTime;
+
+        const fareReturnEl = document.getElementById('fare-return');
+        const fareReturnNote = document.getElementById('fare-return-note');
+        if (state.tripType === 'oneway') {
+          fareReturnEl.textContent = 'Rp 0';
+          fareReturnNote.textContent = 'Mode Sekali Jalan (tanpa pulang)';
+        } else {
+          fareReturnEl.textContent = formatRp(calc.returnFare);
+          if (calc.freeEligible && calc.returnFare === 0) {
+            fareReturnNote.textContent = 'Gratis Rp 0 sesuai profil penumpang';
+          } else if (calc.withinThreeHours) {
+            fareReturnNote.textContent = 'Lanjutan di bawah 3 jam (hemat)';
+          } else {
+            fareReturnNote.textContent = 'Perjalanan baru (lewat batas 3 jam)';
+          }
+        }
+
+        const totalBox = document.getElementById('total-box');
+        const fareTotalEl = document.getElementById('fare-total');
+        const fareTotalNote = document.getElementById('fare-total-note');
+        fareTotalEl.textContent = formatRp(calc.totalFare);
+
+        if (calc.totalFare === 0) {
+          totalBox.className = 'md:col-span-4 rounded-xl border-2 border-[#15803D] bg-[#15803D] text-white p-4 sm:p-5 flex flex-col justify-between gap-2';
+          fareTotalNote.textContent = 'Gratis Rp 0 (tetap bawa Kartu Tap)';
+        } else {
+          totalBox.className = 'md:col-span-4 rounded-xl border-2 border-[#005596] bg-[#005596] text-white p-4 sm:p-5 flex flex-col justify-between gap-2';
+          fareTotalNote.textContent = state.tripType === 'roundtrip' ? 'Total biaya berangkat dan pulang' : 'Total biaya sekali jalan';
+        }
+
+        document.getElementById('fare-explanation-text').textContent = calc.explanation;
+
+        // Special service badge
+        const specialBox = document.getElementById('special-service-badge');
+        const specialText = document.getElementById('special-service-badge-text');
+        if (calc.hasSpecial) {
+          specialBox.classList.remove('hidden');
+          specialText.textContent = 'Layanan Khusus aktif: ' + calc.specialNotes.join(' ');
+        } else {
+          specialBox.classList.add('hidden');
+        }
+
+        // Minimum balance extra note for Royaltrans
+        const minExtra = document.getElementById('min-balance-extra');
+        if (calc.minBalanceNeeded > 10000) {
+          minExtra.classList.remove('hidden');
+          minExtra.textContent =
+            'Khusus perjalanan ini ada layanan Royaltrans, jadi siapkan saldo minimal ' +
+            formatRp(calc.minBalanceNeeded) +
+            ' di Kartu Tap.';
+        } else {
+          minExtra.classList.add('hidden');
+        }
+
+        // Chronological Tap-In / Tap-Out timeline
+        const timeline = document.getElementById('tap-timeline');
+        const tapCountLabel = document.getElementById('tap-count-label');
+        timeline.innerHTML = '';
+
+        if (!calc.taps.length) {
+          tapCountLabel.textContent = '0 kali tap';
+          timeline.innerHTML = '<li class="text-sm text-[#475569]">Belum ada simulasi potongan saldo.</li>';
+          return;
+        }
+
+        tapCountLabel.textContent = calc.taps.length + ' kali tempel kartu';
+
+        let runningDeducted = 0;
+        calc.taps.forEach((tap) => {
+          runningDeducted += tap.amount;
+          const li = document.createElement('li');
+          li.className = 'timeline-row';
+
+          let dotClass = 'timeline-dot';
+          if (tap.kind === 'out' && tap.amount === 0) dotClass += ' timeline-dot-out';
+          else if (tap.accent === 'free') dotClass += ' timeline-dot-free';
+          else if (tap.accent === 'orange') dotClass += ' timeline-dot-orange';
+
+          const amountBadge =
+            tap.amount > 0
+              ? '<span class="inline-block px-2.5 py-1 rounded-md text-xs sm:text-sm font-extrabold bg-[#005596] text-white tabular-nums">Terpotong ' + formatRp(tap.amount) + '</span>'
+              : '<span class="inline-block px-2.5 py-1 rounded-md text-xs sm:text-sm font-extrabold bg-[#DCFCE7] text-[#14532D] border border-[#16A34A] tabular-nums">Rp 0</span>';
+
+          li.innerHTML =
+            '<span class="' + dotClass + '" aria-hidden="true"></span>' +
+            '<div class="rounded-xl border border-[#CBD5E1] bg-[#F6F8FA] p-3.5 space-y-1.5">' +
+            '  <div class="flex flex-wrap items-center justify-between gap-2">' +
+            '    <div class="flex flex-wrap items-center gap-2">' +
+            '      <span class="text-sm font-extrabold text-[#005596] tabular-nums">' + escapeHtml(tap.time) + '</span>' +
+            '      <span class="text-xs font-bold px-2 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#334155]">' + escapeHtml(tap.action) + '</span>' +
+            '      <span class="text-sm sm:text-base font-extrabold text-[#0F172A]">' + escapeHtml(tap.title) + '</span>' +
+            '    </div>' +
+            '    ' + amountBadge +
+            '  </div>' +
+            '  <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-[#334155]">' +
+            '    <span>' + escapeHtml(tap.note) + '</span>' +
+            '    <span class="font-bold text-[#475569] tabular-nums">Akumulasi terpotong: ' + formatRp(runningDeducted) + '</span>' +
+            '  </div>' +
+            '</div>';
+
+          timeline.appendChild(li);
+        });
+      }
+
+      // Autocomplete search combining local stops + Nominatim Jabodetabek API
+      async function queryLocations(rawQuery) {
+        const q = rawQuery.trim().toLowerCase();
+        const localMatches = STOP_LIST.filter(
+          (s) =>
+            !q ||
+            s.name.toLowerCase().includes(q) ||
+            s.area.toLowerCase().includes(q) ||
+            s.aliases.some((a) => a.includes(q))
+        )
+          .slice(0, 6)
+          .map((s) => ({
+            source: 'local',
+            stop: s,
+            label: s.name,
+            sublabel: 'Halte / Stasiun (' + s.area + ')'
+          }));
+
+        if (q.length < 3 || localMatches.length >= 4) {
+          return { items: localMatches, remoteTried: false, remoteError: false };
+        }
+
+        if (nominatimCache.has(q)) {
+          return { items: localMatches.concat(nominatimCache.get(q)), remoteTried: true, remoteError: false };
+        }
+
+        // Bounded to Jabodetabek bounding box (left, top, right, bottom)
+        const url =
+          'https://nominatim.openstreetmap.org/search?format=json&limit=4&countrycodes=id&bounded=1&viewbox=106.45,-6.05,107.15,-6.70&q=' +
+          encodeURIComponent(rawQuery.trim());
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        try {
+          const res = await fetch(url, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' }
+          });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error('Nominatim ' + res.status);
+          const data = await res.json();
+          const remoteItems = data.map((item) => {
+            const lat = parseFloat(item.lat);
+            const lng = parseFloat(item.lon);
+            const nearest = findNearestStop(lat, lng);
+            return {
+              source: 'nominatim',
+              stop: nearest.stop,
+              customName: item.display_name.split(',')[0],
+              label: item.display_name.split(',').slice(0, 2).join(', '),
+              sublabel: 'Peta Jabodetabek (terdekat: ' + nearest.stop.name + ', ' + formatKm(nearest.distKm) + ')'
+            };
+          });
+          nominatimCache.set(q, remoteItems);
+          return { items: localMatches.concat(remoteItems), remoteTried: true, remoteError: false };
+        } catch (_err) {
+          clearTimeout(timer);
+          return { items: localMatches, remoteTried: true, remoteError: true };
+        }
+      }
+
+      function setupAutocomplete(inputId, menuId, side) {
+        const input = document.getElementById(inputId);
+        const menu = document.getElementById(menuId);
+
+        async function showMenu() {
+          const val = input.value;
+          menu.classList.remove('hidden');
+          menu.innerHTML = '<div class="p-3 text-sm font-semibold text-[#475569]">Mencari lokasi di peta Jabodetabek...</div>';
+
+          const { items, remoteError } = await queryLocations(val);
+          menu.innerHTML = '';
+
+          if (!items.length) {
+            menu.innerHTML =
+              '<div class="p-3 text-sm text-[#334155]">' +
+              '  <p class="font-bold text-[#0F172A]">Lokasi tidak ditemukan di area Jabodetabek.</p>' +
+              '  <p class="mt-0.5 text-xs text-[#475569]">' +
+              (remoteError ? 'Pencarian peta online sedang tidak terhubung. Coba ketik nama halte seperti Cawang, PGC Luar, Blok M, atau Depok.' : 'Coba ketik nama halte, stasiun, atau kecamatan terdekat.') +
+              '  </p>' +
+              '</div>';
+            return;
+          }
+
+          items.forEach((item) => {
+            const opt = document.createElement('button');
+            opt.type = 'button';
+            opt.className = 'autocomplete-option';
+            opt.setAttribute('role', 'option');
+            opt.innerHTML =
+              '<span class="text-sm font-bold text-[#0F172A]">' + escapeHtml(item.label) + '</span>' +
+              '<span class="text-xs text-[#475569]">' + escapeHtml(item.sublabel) + '</span>';
+
+            opt.addEventListener('click', () => {
+              input.value = item.source === 'nominatim' ? item.customName + ' (' + item.stop.name + ')' : item.stop.name;
+              if (side === 'origin') state.originPoint = item.stop;
+              else state.destPoint = item.stop;
+              menu.classList.add('hidden');
+              runModeASearch();
+            });
+            menu.appendChild(opt);
+          });
+        }
+
+        input.addEventListener('focus', () => showMenu());
+        input.addEventListener('input', () => {
+          clearTimeout(searchDebounceTimers[side]);
+          searchDebounceTimers[side] = setTimeout(showMenu, 250);
+        });
+
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            menu.classList.add('hidden');
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            menu.classList.add('hidden');
+            runModeASearch();
+          }
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!input.contains(e.target) && !menu.contains(e.target)) {
+            menu.classList.add('hidden');
+          }
+        });
+      }
+
+      function resolveInputToStop(text, fallbackStop) {
+        const q = (text || '').trim().toLowerCase();
+        if (!q) return null;
+        const exact = STOP_LIST.find(
+          (s) =>
+            s.name.toLowerCase() === q ||
+            s.aliases.some((a) => a === q)
+        );
+        if (exact) return exact;
+
+        const partial = STOP_LIST.find(
+          (s) =>
+            s.name.toLowerCase().includes(q) ||
+            q.includes(s.name.toLowerCase()) ||
+            s.aliases.some((a) => q.includes(a) || a.includes(q))
+        );
+        if (partial) return partial;
+        return fallbackStop || null;
+      }
+
+      function showSearchFeedback(type, message) {
+        const el = document.getElementById('search-feedback');
+        if (!message) {
+          el.classList.add('hidden');
+          return;
+        }
+        el.classList.remove('hidden');
+        if (type === 'error') {
+          el.className = 'rounded-xl p-3.5 text-sm font-semibold border-2 border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
+        } else {
+          el.className = 'rounded-xl p-3.5 text-sm font-semibold border-2 border-[#005596] bg-[#EEF5FB] text-[#005596]';
+        }
+        el.textContent = message;
+      }
+
+      function runModeASearch() {
+        const originText = document.getElementById('input-origin').value.trim();
+        const destText = document.getElementById('input-dest').value.trim();
+
+        if (!originText || !destText) {
+          showSearchFeedback('error', 'Isi titik awal dan tujuan terlebih dahulu untuk mencari rute.');
+          return;
+        }
+
+        const fromStop = resolveInputToStop(originText, state.originPoint);
+        const toStop = resolveInputToStop(destText, state.destPoint);
+
+        if (!fromStop || !toStop) {
+          showSearchFeedback('error', 'Lokasi belum dikenali. Pilih salah satu saran halte di daftar pencarian.');
+          return;
+        }
+
+        if (fromStop.id === toStop.id) {
+          showSearchFeedback('error', 'Titik awal dan tujuan masih sama (' + fromStop.name + '). Silakan pilih tujuan yang berbeda.');
+          return;
+        }
+
+        state.originPoint = fromStop;
+        state.destPoint = toStop;
+        showSearchFeedback('', '');
+
+        const recs = findRouteRecommendations(fromStop, toStop);
+        state.recommendations = recs;
+        state.selectedRecIndex = 0;
+
+        if (recs.length) {
+          state.steps = recs[0].steps.map((s) => ({ ...s }));
+          renderRecommendations();
+          updateMapAndDistances();
+        } else {
+          renderRecommendations();
+          showSearchFeedback('info', 'Belum ditemukan rute otomatis. Anda bisa menyusun trayek sendiri di tab Pilih Trayek Manual.');
+        }
+      }
+
+      // Web Speech API (id-ID) narration for parents and seniors
+      function buildTtsText() {
+        const calc = state.lastCalculation || computeFullSimulation();
+        if (calc.empty) {
+          return 'Belum ada rute perjalanan yang dipilih. Silakan pilih titik awal dan tujuan atau pilih trayek terlebih dahulu.';
+        }
+
+        const profileNames = {
+          umum: 'Umum atau Pekerja',
+          pelajar: state.pelajarGratis ? 'Mahasiswa atau Pelajar dengan kartu gratis' : 'Mahasiswa atau Pelajar tarif normal',
+          lansia: 'Orang Tua atau Lansia usia 60 tahun ke atas',
+          anak: state.anakGratis ? 'Anak-anak gratis' : 'Anak-anak tarif normal'
+        };
+
+        const routeParts = state.steps.map((s, i) => {
+          const r = ROUTE_MAP[s.routeId];
+          const from = s.customFromLabel || STOPS[s.fromStopId].name;
+          const to = s.customToLabel || STOPS[s.toStopId].name;
+          return 'Langkah ' + (i + 1) + ', naik ' + r.code + ' dari ' + from + ' turun di ' + to + '.';
+        });
+
+        const costText =
+          state.tripType === 'roundtrip'
+            ? 'Biaya berangkat ' + formatRp(calc.departFare) + '. Biaya pulang ' + formatRp(calc.returnFare) + '. Total biaya sehari ' + formatRp(calc.totalFare) + '.'
+            : 'Total biaya sekali jalan ' + formatRp(calc.totalFare) + '.';
+
+        const balanceWarning =
+          'Peringatan penting: Pastikan saldo Kartu Tap minimal ' +
+          formatRp(calc.minBalanceNeeded) +
+          ' sebelum berangkat agar pintu otomatis terbuka. Jangan lupa tempel kartu keluar saat turun agar kartu tidak terblokir.';
+
+        return (
+          'Hasil simulasi SiJak. Profil penumpang: ' +
+          profileNames[state.profile] +
+          '. ' +
+          routeParts.join(' ') +
+          ' ' +
+          costText +
+          ' ' +
+          calc.explanation +
+          ' ' +
+          balanceWarning
+        );
+      }
+
+      let ttsUserStopped = false;
+      let ttsStartGuard = null;
+
+      function updateTtsButtons(keepBannerOpen) {
+        const btn = document.getElementById('btn-tts');
+        const label = document.getElementById('btn-tts-label');
+        const banner = document.getElementById('tts-banner');
+        btn.setAttribute('aria-pressed', String(state.speaking));
+        label.textContent = state.speaking ? 'Hentikan Suara' : 'Baca Suara';
+        if (!keepBannerOpen) {
+          banner.classList.toggle('hidden', !state.speaking);
+        }
+      }
+
+      function stopSpeech() {
+        ttsUserStopped = true;
+        if (ttsStartGuard) {
+          clearTimeout(ttsStartGuard);
+          ttsStartGuard = null;
+        }
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+        state.speaking = false;
+        document.getElementById('tts-fallback-text').classList.add('hidden');
+        updateTtsButtons(false);
+      }
+
+      function showTtsFallback(message, spokenText) {
+        state.speaking = false;
+        const banner = document.getElementById('tts-banner');
+        const statusText = document.getElementById('tts-status-text');
+        const fallbackEl = document.getElementById('tts-fallback-text');
+        statusText.textContent = message;
+        fallbackEl.textContent = spokenText;
+        fallbackEl.classList.remove('hidden');
+        banner.classList.remove('hidden');
+        updateTtsButtons(true);
+      }
+
+      function toggleSpeech() {
+        const spokenText = buildTtsText();
+        const fallbackEl = document.getElementById('tts-fallback-text');
+        fallbackEl.classList.add('hidden');
+
+        if (state.speaking) {
+          stopSpeech();
+          return;
+        }
+
+        if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+          showTtsFallback('Browser ini belum mendukung pembacaan suara otomatis. Ringkasan teks:', spokenText);
+          return;
+        }
+
+        ttsUserStopped = false;
+        if (ttsStartGuard) clearTimeout(ttsStartGuard);
+        window.speechSynthesis.cancel();
+
+        const utter = new SpeechSynthesisUtterance(spokenText);
+        utter.lang = 'id-ID';
+        // Slightly slower rate for clear listening by parents and seniors
+        utter.rate = 0.92;
+        utter.pitch = 1;
+
+        const voices = window.speechSynthesis.getVoices();
+        const idVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('id'));
+        if (idVoice) utter.voice = idVoice;
+
+        let started = false;
+        const startedAt = Date.now();
+        ttsStartGuard = setTimeout(() => {
+          if (!started && state.speaking && !ttsUserStopped) {
+            showTtsFallback('Suara browser tidak aktif di perangkat ini. Anda tetap bisa membaca ringkasan berikut:', spokenText);
+          }
+        }, 900);
+
+        utter.onstart = () => {
+          started = true;
+          if (ttsStartGuard) clearTimeout(ttsStartGuard);
+          state.speaking = true;
+          document.getElementById('tts-status-text').textContent = 'Sedang membacakan rincian ongkos, rute, dan pengingat saldo (Bahasa Indonesia).';
+          updateTtsButtons(false);
+        };
+        utter.onend = () => {
+          if (ttsStartGuard) clearTimeout(ttsStartGuard);
+          if (ttsUserStopped) return;
+          // Some headless browsers fire onend immediately without speaking audio
+          if (!started || Date.now() - startedAt < 350) {
+            showTtsFallback('Suara browser tidak aktif di perangkat ini. Anda tetap bisa membaca ringkasan berikut:', spokenText);
+            return;
+          }
+          state.speaking = false;
+          updateTtsButtons(false);
+        };
+        utter.onerror = () => {
+          if (ttsStartGuard) clearTimeout(ttsStartGuard);
+          if (ttsUserStopped) return;
+          showTtsFallback('Suara browser tidak tersedia saat ini. Ringkasan lengkap yang siap dibaca:', spokenText);
+        };
+
+        state.speaking = true;
+        document.getElementById('tts-status-text').textContent = 'Menyiapkan pembacaan suara (Bahasa Indonesia)...';
+        updateTtsButtons(false);
+        window.speechSynthesis.speak(utter);
+      }
+
+      function bindEvents() {
+        // Mode Huruf Besar (130% scaling)
+        const largeBtn = document.getElementById('btn-large-mode');
+        largeBtn.addEventListener('click', () => {
+          state.largeMode = !state.largeMode;
+          document.documentElement.classList.toggle('large-mode', state.largeMode);
+          largeBtn.setAttribute('aria-pressed', String(state.largeMode));
+          largeBtn.className = 'btn-base ' + (state.largeMode ? 'btn-active-pill' : 'btn-outline');
+          if (leafletMap) {
+            setTimeout(() => leafletMap.invalidateSize(), 120);
+          }
+        });
+
+        // TTS controls
+        document.getElementById('btn-tts').addEventListener('click', toggleSpeech);
+        document.getElementById('btn-read-result').addEventListener('click', () => {
+          if (state.speaking) stopSpeech();
+          toggleSpeech();
+        });
+        document.getElementById('btn-tts-stop-inline').addEventListener('click', stopSpeech);
+
+        // Passenger profile cards
+        document.querySelectorAll('.profile-card').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.profile = btn.dataset.profile;
+            renderProfileUI();
+            renderRecommendations();
+            renderResults();
+          });
+        });
+
+        document.getElementById('pelajar-ya').addEventListener('click', () => {
+          state.pelajarGratis = true;
+          renderProfileUI();
+          renderRecommendations();
+          renderResults();
+        });
+        document.getElementById('pelajar-tidak').addEventListener('click', () => {
+          state.pelajarGratis = false;
+          renderProfileUI();
+          renderRecommendations();
+          renderResults();
+        });
+
+        document.getElementById('anak-ya').addEventListener('click', () => {
+          state.anakGratis = true;
+          renderProfileUI();
+          renderRecommendations();
+          renderResults();
+        });
+        document.getElementById('anak-tidak').addEventListener('click', () => {
+          state.anakGratis = false;
+          renderProfileUI();
+          renderRecommendations();
+          renderResults();
+        });
+
+        // Mode A / Mode B tabs
+        document.getElementById('tab-mode-a').addEventListener('click', () => {
+          state.searchMode = 'A';
+          renderSearchModeUI();
+        });
+        document.getElementById('tab-mode-b').addEventListener('click', () => {
+          state.searchMode = 'B';
+          renderSearchModeUI();
+        });
+
+        // Autocomplete & Mode A actions
+        setupAutocomplete('input-origin', 'origin-suggestions', 'origin');
+        setupAutocomplete('input-dest', 'dest-suggestions', 'dest');
+
+        document.getElementById('clear-origin').addEventListener('click', () => {
+          const inp = document.getElementById('input-origin');
+          inp.value = '';
+          inp.focus();
+        });
+        document.getElementById('clear-dest').addEventListener('click', () => {
+          const inp = document.getElementById('input-dest');
+          inp.value = '';
+          inp.focus();
+        });
+
+        document.getElementById('btn-swap-points').addEventListener('click', () => {
+          const inpO = document.getElementById('input-origin');
+          const inpD = document.getElementById('input-dest');
+          const tmpText = inpO.value;
+          inpO.value = inpD.value;
+          inpD.value = tmpText;
+          const tmpPoint = state.originPoint;
+          state.originPoint = state.destPoint;
+          state.destPoint = tmpPoint;
+          runModeASearch();
+        });
+
+        document.getElementById('btn-find-route').addEventListener('click', runModeASearch);
+
+        document.querySelectorAll('.quick-example-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.getElementById('input-origin').value = btn.dataset.from;
+            document.getElementById('input-dest').value = btn.dataset.to;
+            runModeASearch();
+          });
+        });
+
+        // Mode B actions
+        document.querySelectorAll('.quick-manual-route').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const route = ROUTE_MAP[btn.dataset.routeId];
+            if (!route) return;
+            state.steps = [
+              {
+                routeId: route.id,
+                fromStopId: route.stops[0],
+                toStopId: route.stops[route.stops.length - 1],
+                customFromLabel: '',
+                customToLabel: '',
+                distanceKm: 0
+              }
+            ];
+            renderManualSteps();
+            updateMapAndDistances();
+          });
+        });
+
+        document.getElementById('btn-add-transit').addEventListener('click', () => {
+          if (state.steps.length >= 3) return;
+          const lastStep = state.steps[state.steps.length - 1];
+          const lastStopId = lastStep ? lastStep.toStopId : 'pgc_luar';
+
+          // Prefer a connecting BRT/rail route first when adding transit from Mikrotrans
+          const lastRoute = lastStep ? ROUTE_MAP[lastStep.routeId] : null;
+          const connecting =
+            ROUTES.find(
+              (r) =>
+                r.id !== (lastStep && lastStep.routeId) &&
+                r.category !== 'special' &&
+                r.category !== (lastRoute && lastRoute.category) &&
+                r.stops.includes(lastStopId)
+            ) ||
+            ROUTES.find((r) => r.id !== (lastStep && lastStep.routeId) && r.category !== 'special' && r.stops.includes(lastStopId)) ||
+            ROUTE_MAP.K7;
+
+          const startId = connecting.stops.includes(lastStopId) ? lastStopId : connecting.stops[0];
+          const endId =
+            connecting.stops[connecting.stops.length - 1] === startId
+              ? connecting.stops[0]
+              : connecting.stops[connecting.stops.length - 1];
+
+          state.steps.push({
+            routeId: connecting.id,
+            fromStopId: startId,
+            toStopId: endId,
+            customFromLabel: '',
+            customToLabel: '',
+            distanceKm: 0
+          });
+          renderManualSteps();
+          updateMapAndDistances();
+        });
+
+        // Map fit bounds button
+        document.getElementById('btn-fit-map').addEventListener('click', () => {
+          if (!leafletMap || !routeLayerGroup) return;
+          const bounds = L.latLngBounds([]);
+          routeLayerGroup.eachLayer((layer) => {
+            if (layer.getBounds) bounds.extend(layer.getBounds());
+          });
+          if (bounds.isValid()) {
+            leafletMap.fitBounds(bounds, { padding: [36, 36] });
+          }
+        });
+
+        // Stage 3 trip type & time controls
+        document.getElementById('trip-oneway').addEventListener('click', () => {
+          state.tripType = 'oneway';
+          renderResults();
+        });
+        document.getElementById('trip-roundtrip').addEventListener('click', () => {
+          state.tripType = 'roundtrip';
+          renderResults();
+        });
+
+        document.getElementById('time-depart').addEventListener('input', (e) => {
+          if (e.target.value) {
+            state.departTime = e.target.value;
+            renderResults();
+          }
+        });
+        document.getElementById('time-return').addEventListener('input', (e) => {
+          if (e.target.value) {
+            state.returnTime = e.target.value;
+            renderResults();
+          }
+        });
+
+        document.querySelectorAll('.preset-time-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = document.getElementById(btn.dataset.target);
+            target.value = btn.dataset.val;
+            if (btn.dataset.target === 'time-depart') state.departTime = btn.dataset.val;
+            else state.returnTime = btn.dataset.val;
+            renderResults();
+          });
+        });
+
+        // Reset button
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+          stopSpeech();
+          state.profile = 'umum';
+          state.pelajarGratis = true;
+          state.anakGratis = true;
+          state.searchMode = 'A';
+          state.tripType = 'roundtrip';
+          state.departTime = '06:00';
+          state.returnTime = '12:00';
+          document.getElementById('time-depart').value = '06:00';
+          document.getElementById('time-return').value = '12:00';
+          document.getElementById('input-origin').value = 'Stasiun Cawang';
+          document.getElementById('input-dest').value = 'PGC Cililitan / PGC Luar';
+          state.originPoint = STOPS.st_cawang;
+          state.destPoint = STOPS.pgc_luar;
+          renderProfileUI();
+          renderSearchModeUI();
+          runModeASearch();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      function bootstrap() {
+        if (typeof lucide !== 'undefined' && lucide.createIcons) {
+          lucide.createIcons({ attrs: { 'stroke-width': 2.25 } });
+        }
+        bindEvents();
+        renderProfileUI();
+        renderSearchModeUI();
+        initMap();
+        runModeASearch();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+          // Wait one tick so deferred CDN scripts (Leaflet & Lucide) finish executing
+          setTimeout(bootstrap, 0);
+        });
+      } else {
+        setTimeout(bootstrap, 0);
+      }
+    })();
+  </script>
+</body>
+</html>
